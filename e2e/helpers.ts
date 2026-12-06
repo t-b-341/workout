@@ -93,3 +93,16 @@ export async function countDexieRows(page: Page, table: string): Promise<number>
     { userId: E2E_USER_ID, tableName: table },
   );
 }
+
+/**
+ * Click "Skip readiness check" until the readiness form actually goes away.
+ * On WebKit a click that lands before React hydrates is dropped (seen 2/15 in a
+ * probe, and as a CI flake), so a single click is not enough.
+ */
+export async function skipReadiness(page: Page) {
+  const skip = page.getByRole('button', { name: 'Skip readiness check' });
+  await expect(async () => {
+    if (await skip.isVisible()) await skip.click({ timeout: 2_000 });
+    await expect(skip).toBeHidden({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+}
