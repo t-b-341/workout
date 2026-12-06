@@ -42,6 +42,8 @@ Playwright boots the dev server with `NEXT_PUBLIC_E2E_STUB=1` (and `NODE_ENV` is
 
 Do not merge a branch on unit tests alone.
 
+**Hooks (`.claude/settings.json`):** a Stop hook re-runs typecheck, lint and unit tests whenever the tree changed since the last green run, and sends you back to fix failures. It does not run e2e; that is still on you. A PreToolUse hook blocks edits to committed files in `supabase/migrations/`.
+
 ## Docs
 
 - Architecture overview: `README.md`
