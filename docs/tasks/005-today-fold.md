@@ -17,7 +17,7 @@ On Today, after skipping readiness, the Start workout button should be fully vis
 
 ## Related
 
-On Safari, taps on Today buttons that land before React hydrates are dropped: the button looks ready but nothing happens. Real users on slow phones hit this. The e2e tests work around it for "Skip readiness check" with `skipReadiness` in `e2e/helpers.ts`, which retries the click until the readiness form closes; the app itself is unchanged. Found in task 004 (2 of 15 early clicks lost on WebKit, 0 of 15 on Chrome).
+On Safari, taps on Today buttons that land before React hydrates are dropped: the button looks ready but nothing happens. Seen 2/15 in Playwright WebKit; not yet confirmed on a real iPhone — check on Sarah's phone. The e2e tests work around it for "Skip readiness check" with `skipReadiness` in `e2e/helpers.ts`, which retries the click until the readiness form closes; the app itself is unchanged. Found in task 004.
 
 ## Steps
 
