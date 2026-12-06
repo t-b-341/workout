@@ -6,7 +6,17 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 # Workout app — agent notes
 
-Personal strength + cardio tracker: **Next.js 16** (App Router), **TypeScript**, **Tailwind v4**, **Supabase** (sync + GitHub OAuth), **Dexie** (IndexedDB offline cache + dirty queue), **PWA** (`public/sw.js`).
+Personal strength + cardio tracker: **Next.js 16** (App Router), **TypeScript**, **Tailwind v4**, **Supabase** (sync + GitHub OAuth), **Dexie** (IndexedDB offline cache + dirty queue), **PWA** (`public/sw.js`). **Node 22** (`.nvmrc`).
+
+Layout: `src/app` (routes), `src/components`, `src/lib` (logic, db, sync), `src/proxy.ts`, `tests/` (Vitest), `e2e/` (Playwright), `supabase/migrations/`, `public/`, `docs/`.
+
+## Workflow
+
+- `npm run check` (lint + typecheck + unit tests) is the definition of done.
+- One branch per task, named `task-NNN`. Never push, merge or force-push.
+- Ask before deleting files or installing packages.
+- Task files live in `docs/tasks/` (copy `000-template.md`). Append decisions to `docs/decisions.md`.
+- Keep this file under one screen.
 
 ## Invariants
 
@@ -28,13 +38,9 @@ Playwright boots the dev server with `NEXT_PUBLIC_E2E_STUB=1` (and `NODE_ENV` is
 - `npm run test:e2e` / `npm run test:e2e:ui` — Playwright mobile smoke (`e2e/`)
 - `npm run lint` / `npm run typecheck` / `npm run build`
 
-**After code changes:** run the full suite before finishing. All of these must pass:
+**Before merging** a task branch, also run `npm run test:e2e` and confirm it passes. It is not part of `npm run check` (too slow for every change).
 
-- `npm run typecheck`
-- `npm test`
-- `npm run test:e2e`
-
-Do not report work complete after unit tests only.
+Do not merge a branch on unit tests alone.
 
 ## Docs
 
