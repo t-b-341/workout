@@ -7,6 +7,7 @@ import {
   fixedNowPlusDays,
   installFixedClock,
   signIn,
+  skipReadiness,
 } from './helpers';
 import { seedHistoryWeeks } from './seed';
 
@@ -86,7 +87,7 @@ test.describe('signed-in app', () => {
     const errors = collectPageErrors(page);
     await page.goto('/');
     await expect(page.getByRole('button', { name: 'Skip readiness check' })).toBeVisible();
-    await page.getByRole('button', { name: 'Skip readiness check' }).click();
+    await skipReadiness(page);
     await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
     await page.getByRole('button', { name: 'Start workout' }).click();
     await expect(page.getByText('How recovered do you feel right now?')).toBeVisible();
@@ -112,7 +113,7 @@ test.describe('signed-in app', () => {
     const errors = collectPageErrors(page);
     await page.goto('/');
     await expect(page.getByRole('button', { name: 'Skip readiness check' })).toBeVisible();
-    await page.getByRole('button', { name: 'Skip readiness check' }).click();
+    await skipReadiness(page);
     await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
     await page.getByRole('button', { name: 'Start workout' }).click();
     await expect(page.getByText('How recovered do you feel right now?')).toBeVisible();
@@ -234,7 +235,7 @@ test.describe('signed-in app', () => {
     expect(await countDexieRows(page, 'supplement_logs')).toBe(0);
     await expect(page.getByText('Did you train')).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Skip readiness check' }).click();
+    await skipReadiness(page);
     await expect.poll(() => countDexieRows(page, 'session_logs')).toBe(1);
 
     await page.getByRole('button', { name: 'Start workout' }).click();
@@ -257,7 +258,7 @@ test.describe('signed-in app', () => {
     await expect(page.getByRole('button', { name: 'L1', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'L1', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Skip readiness check' })).toBeVisible();
-    await page.getByRole('button', { name: 'Skip readiness check' }).click();
+    await skipReadiness(page);
     await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
     await expect(page.getByText('How are you walking in?')).toHaveCount(0);
 
@@ -423,7 +424,7 @@ test.describe('signed-in app', () => {
     });
     expect(cardioHeight).toBeGreaterThanOrEqual(44);
 
-    await page.getByRole('button', { name: 'Skip readiness check' }).click();
+    await skipReadiness(page);
     const start = page.getByRole('button', { name: 'Start workout' });
     await expect(start).toBeVisible();
     const startBox = await documentBox(start);
@@ -474,7 +475,7 @@ test.describe('signed-in app', () => {
       await page.evaluate(() => document.fonts.ready);
       // The skip control sits under the readiness form, so a tap scrolls it
       // into view. The fold check is the unscrolled page.
-      await page.getByRole('button', { name: 'Skip readiness check' }).click();
+      await skipReadiness(page);
       const start = page.getByRole('button', { name: 'Start workout' });
       await expect(start).toBeVisible();
       await expect(page.getByRole('status')).toBeVisible();
@@ -502,7 +503,7 @@ test.describe('signed-in app', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Sunday — Optional' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Skip readiness check' })).toBeVisible();
-    await page.getByRole('button', { name: 'Skip readiness check' }).click();
+    await skipReadiness(page);
 
     await expect(page.getByText("Monday's workout", { exact: true })).toBeVisible();
     await expect(
@@ -582,7 +583,7 @@ test.describe('signed-in app', () => {
     const errors = collectPageErrors(page);
     await page.goto('/');
     await page.getByRole('button', { name: 'U1', exact: true }).click();
-    await page.getByRole('button', { name: 'Skip readiness check' }).click();
+    await skipReadiness(page);
     await page.getByRole('button', { name: 'Start workout' }).click();
     await page.getByRole('button', { name: '5', exact: true }).click();
 
@@ -673,7 +674,7 @@ test.describe('signed-in app', () => {
     const errors = collectPageErrors(page);
     await page.goto('/');
     await expect(page.getByRole('button', { name: 'Skip readiness check' })).toBeVisible();
-    await page.getByRole('button', { name: 'Skip readiness check' }).click();
+    await skipReadiness(page);
     await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
     await page.getByRole('button', { name: 'Start workout' }).click();
     await expect(page.getByText('How recovered do you feel right now?')).toBeVisible();
