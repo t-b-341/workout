@@ -6,20 +6,29 @@ Run the signed-in e2e tests on the Mobile Safari (iPhone 12 / WebKit) project as
 
 ## Done when
 
-- [ ] The Pixel-5-only `test.skip` in `e2e/app.spec.ts` is removed
-- [ ] Every signed-in test passes on Mobile Safari, or is listed here and in the PR body with its failure message
-- [ ] Safari-only failures are fixed in app code (real bug) or in the test (harness issue), and each fix is noted below
-- [ ] `npm run check` passes
-- [ ] `npm run test:e2e` passes
+- [x] The Pixel-5-only `test.skip` in `e2e/app.spec.ts` is removed
+- [x] Every signed-in test passes on Mobile Safari, or is listed here and in the PR body with its failure message
+- [x] Safari-only failures are fixed in app code (real bug) or in the test (harness issue), and each fix is noted below
+- [x] `npm run check` passes
+- [x] `npm run test:e2e` passes
 
 ## Files likely touched
 
 e2e/app.spec.ts, e2e/helpers.ts, possibly src files for Safari-only bugs
 
 ## Status
-
-Not started
+Done. 29 of 36 signed-in tests now run and pass on Mobile Safari; 7 fold tests stay Pixel-only until task 005.
 
 ## Review notes
+Removing the gate (first two Safari runs): run 1 had **8** failures, run 2 had **9**.
+
+- **Settings "Reminders" card (1 test): test fix.** `/settings loads with the bottom nav and shows all four groups` expected the Reminders card. `TrackerReminderCard` hides itself when `typeof Notification === 'undefined'`, which is correct app behaviour. Playwright's WebKit defines `Notification` on `about:blank` but not on any page served from `http://127.0.0.1:3100` (checked on `/login`, a static file and `setContent`). The test now expects the card only when the browser exposes `Notification`. No app change.
+- **Fold tests (7 tests): not fixed here, skipped on Mobile Safari with a reason, tracked in task 005.** `keeps the workout in the first viewport…` and `Start workout stays 16px above the fold on Monday…Saturday`. Same layout in both browsers (Start workout bottom ≈ 693px); the iPhone 12 viewport is 664px vs Pixel 5's 727px, so the button is below the fold and fully behind the bottom nav. Not a WebKit bug. While checking, found that on the Pixel 5 the sticky Jump bar is drawn over Start workout, which the current test doesn't detect. Decision (Tristian): split into task 005, which first makes the fold test catch both problems.
+- **Flaky (1 test), not fixed:** `overwhelm trigger stays clear of the session Jump button` [Mobile Safari] failed once (run 2: `getByRole('button', { name: 'Start workout' })` not found after clicking Skip readiness check) and passed run 1. Could not reproduce afterwards: passed in 2 more Safari-only runs, 4 full runs (both projects) and 80/80 parallel repeats. Suspected (unconfirmed): the click landed before hydration while the dev server was compiling cold. Left as-is rather than adding a speculative retry; listed in the PR.
+- No app-code changes in this task.
+- `docs/upgrades-todo.md` has no Safari/iOS/WebKit item, so nothing was ticked.
 
 ## Lessons
+- Compare a failing element's position across projects before calling it a browser bug: here the layout was identical and only the viewport differed.
+- A fold check that compares against `innerHeight` misses sticky bars and the bottom nav. Check what is actually on top (`elementFromPoint`).
+- Playwright's WebKit lacks some APIs on real origins (e.g. `Notification`) that it has on `about:blank`. Probe on a served page, not a blank one.
