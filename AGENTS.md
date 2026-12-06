@@ -13,7 +13,10 @@ Layout: `src/app` (routes), `src/components`, `src/lib` (logic, db, sync), `src/
 ## Workflow
 
 - `npm run check` (lint + typecheck + unit tests) is the definition of done.
-- One branch per task, named `task-NNN`. Never push, merge or force-push.
+- One branch per task, named `task-NNN`, cut from an up-to-date master.
+- When the task is done (`npm run check` and `npm run test:e2e` pass): push the task branch and open a PR with `gh pr create --base master`. PR body: link to the task file, what changed, which checks ran and their results.
+- Never push to master, merge, or force-push. Tristian merges from GitHub after checking the Vercel preview.
+- Finish by reporting the PR URL.
 - Ask before deleting files or installing packages.
 - Task files live in `docs/tasks/` (copy `000-template.md`). Append decisions to `docs/decisions.md`.
 - Keep this file under one screen.
