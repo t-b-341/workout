@@ -15,6 +15,10 @@ On Today, after skipping readiness, the Start workout button should be fully vis
 ![iPhone 12, Safari](005-today-fold/iphone12-safari.png)
 ![Pixel 5, Chrome](005-today-fold/pixel5-chrome.png)
 
+## Related
+
+On Safari, taps on Today buttons that land before React hydrates are dropped: the button looks ready but nothing happens. Real users on slow phones hit this. The e2e tests work around it for "Skip readiness check" with `skipReadiness` in `e2e/helpers.ts`, which retries the click until the readiness form closes; the app itself is unchanged. Found in task 004 (2 of 15 early clicks lost on WebKit, 0 of 15 on Chrome).
+
 ## Steps
 
 1. **Fix the fold test first, before touching layout.** Measure the usable area as the space above the top of the bottom nav *and* the sticky Jump bar (whichever is higher), and also check that `document.elementFromPoint` at the button's centre hits the button. With today's layout this must fail on **both** Mobile Chrome and Mobile Safari. Commit that failing state on the branch only after confirming it fails on both.
