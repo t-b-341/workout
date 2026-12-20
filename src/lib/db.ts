@@ -872,10 +872,14 @@ export class WorkoutDB extends Dexie {
     this.version(38).stores({}).upgrade(async () => {
       // bicep/thigh added to body_measurement_logs (not indexed). Old rows have them undefined.
     });
+    // v39 — task 006: optional mood/energy/focus/irritability/schoolLoad/sleepHours/tags on stress_logs, painSite on readiness_logs (not indexed).
+    this.version(39).stores({}).upgrade(async () => {
+      // New fields are optional and not indexed. Old rows have them undefined. No data migration needed.
+    });
   }
 }
 
-export const SCHEMA_VERSION = 38;
+export const SCHEMA_VERSION = 39;
 
 let _db: WorkoutDB | null = null;
 let _dbUserId: string | null = null;

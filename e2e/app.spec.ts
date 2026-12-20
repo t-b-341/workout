@@ -408,9 +408,6 @@ test.describe('signed-in app', () => {
       /^Work day\b/,
       /^Supplements\b/,
       /^Day's notes/,
-      /^Bodyweight ·/,
-      /^Body measurements/,
-      /^Weekly tracking reminder/,
       /^Macro trend hint/,
     ];
     for (const name of trackerNames) {

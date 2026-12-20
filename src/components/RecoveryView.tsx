@@ -24,6 +24,7 @@ import {
   useReadinessForDate,
   useSessionsForDate,
   useAllSessions,
+  useBodyMeasurementsForDate,
 } from '@/lib/hooks';
 import {
   averageStressRating,
@@ -67,6 +68,8 @@ import { defaultNutritionDayType } from '@/lib/nutritionDayType';
 import { CbtThoughtRecordSheet } from './CbtThoughtRecordSheet';
 import { StoicMomentSheet } from './StoicMomentSheet';
 import { BodyweightQuickLog } from './BodyweightQuickLog';
+import { BodyMeasurementsQuickLog } from './BodyMeasurementsQuickLog';
+import { BodyTrackingCards } from './BodyTrackingCards';
 import { InjuryTrackingPanel } from './InjuryTrackingPanel';
 import { CollapsibleCard } from './CollapsibleCard';
 import { MacroTrendCallout } from './MacroTrendCallout';
@@ -451,6 +454,12 @@ function napRowSummary(row: ReadinessLog | undefined): string {
   return `${min} min`;
 }
 
+function hrvRowSummary(row: ReadinessLog | undefined): string {
+  if (row?.hrvRmssd != null && !row.hrvSkipped) return `${row.hrvRmssd} ms RMSSD`;
+  if (row?.hrvSkipped) return 'Skipped';
+  return 'Not logged';
+}
+
 function reflectionRowSummary(checkin: StoicCheckin | undefined, momentCount: number): string {
   const tension = checkin?.tension.trim();
   if (tension) {
@@ -566,6 +575,7 @@ export function RecoveryView() {
   const readiness = useReadinessForSession(session?.id);
   const yesterdayReadiness = useReadinessForDate(yesterday);
   const napReadiness = useReadinessForDate(date);
+  const measurementsToday = useBodyMeasurementsForDate(date);
   const stoicCheckin = useStoicCheckinForDate(date);
   const caffeineLogs = useCaffeineLogsForDate(date);
   const oralHealth = useOralHealthForDate(date);
@@ -684,6 +694,9 @@ export function RecoveryView() {
         <CollapsibleCard sectionId="checkin-nap" title="Nap" summary={napRowSummary(napReadiness)}>
           <NapQuickLogCard date={date} />
         </CollapsibleCard>
+        <CollapsibleCard sectionId="checkin-hrv" title="Morning HRV" summary={hrvRowSummary(napReadiness)}>
+          <HrvQuickLogCard date={date} />
+        </CollapsibleCard>
         <CollapsibleCard
           sectionId="checkin-reflection"
           title="Morning reflection"
@@ -739,6 +752,14 @@ export function RecoveryView() {
         <CollapsibleCard sectionId="checkin-bodyweight" title="Bodyweight" summary={bodyweightRowSummary(bodyweightToday)}>
           <BodyweightQuickLog date={date} />
         </CollapsibleCard>
+        <CollapsibleCard
+          sectionId="checkin-measurements"
+          title="Body measurements"
+          summary={measurementsToday ? 'Logged today' : 'Not logged today'}
+        >
+          <BodyMeasurementsQuickLog date={date} />
+        </CollapsibleCard>
+        <BodyTrackingCards />
         <CollapsibleCard sectionId="checkin-injuries" title="Current injuries & body state" summary={injuryRowSummary(injuryEpisodes)}>
           <InjuryTrackingPanel />
         </CollapsibleCard>
@@ -1927,6 +1948,104 @@ function NapQuickLogCardForm({
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function HrvQuickLogCard({ date }: { date: string }) {
+  const existing = useReadinessForDate(date);
+  const sessions = useSessionsForDate(date) ?? [];
+  const syncKey = `${existing?.id ?? 'none'}|${existing?.hrvRmssd ?? 'x'}|${existing?.hrvSkipped ? 1 : 0}`;
+  return <HrvQuickLogCardForm key={syncKey} date={date} existing={existing} sessions={sessions} />;
+}
+
+/** Morning HRV (moved off Today in task 006). Attaches to today's readiness row, like the nap card. */
+function HrvQuickLogCardForm({
+  date,
+  existing,
+  sessions,
+}: {
+  date: string;
+  existing: ReadinessLog | undefined;
+  sessions: SessionLog[];
+}) {
+  const anchorSessionId = existing?.sessionLogId ?? sessions[0]?.id;
+  const [value, setValue] = useState(existing?.hrvRmssd != null ? String(existing.hrvRmssd) : '');
+  const [busy, setBusy] = useState(false);
+  const parsed = parseFloat(value);
+  const valid = Number.isFinite(parsed) && parsed > 0;
+
+  async function persist(skip: boolean) {
+    if (!anchorSessionId) return;
+    setBusy(true);
+    try {
+      const row: ReadinessLog = existing
+        ? { ...existing }
+        : {
+            id: `readiness-${anchorSessionId}`,
+            sessionLogId: anchorSessionId,
+            date,
+            sleepHours: 8,
+            soreness: 2,
+            motivation: 3,
+            createdAt: new Date().toISOString(),
+          };
+      if (skip) {
+        delete row.hrvRmssd;
+        delete row.hrvMeasuredMin;
+        row.hrvSkipped = true;
+      } else {
+        row.hrvRmssd = parsed;
+        row.hrvMeasuredMin = 5;
+        row.hrvSkipped = false;
+      }
+      await localUpsert('readiness_logs', row);
+      await flushDirty().catch(() => {});
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 space-y-3">
+      <div className="text-sm font-medium">Morning HRV (5 min)</div>
+      {!anchorSessionId && (
+        <p className="text-xs text-zinc-500">
+          Start today&apos;s session from the Today tab first so a readiness row can attach to it.
+        </p>
+      )}
+      <label className="flex items-center justify-between gap-3 text-xs text-zinc-500">
+        RMSSD
+        <input
+          type="number"
+          inputMode="decimal"
+          min={1}
+          step={0.1}
+          value={value}
+          disabled={!anchorSessionId}
+          onChange={(e) => setValue(e.target.value)}
+          className="h-10 w-24 rounded-lg bg-zinc-950 border border-zinc-800 px-2 text-center text-sm text-zinc-200 disabled:opacity-40"
+        />
+      </label>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          disabled={!anchorSessionId || !valid || busy}
+          onClick={() => void persist(false)}
+          className="flex-1 h-10 rounded-lg bg-amber-500 text-zinc-950 text-sm font-semibold disabled:opacity-40"
+        >
+          Save HRV
+        </button>
+        <button
+          type="button"
+          disabled={!anchorSessionId || busy}
+          onClick={() => void persist(true)}
+          className="flex-1 h-10 rounded-lg bg-zinc-800 text-sm text-zinc-300 disabled:opacity-40"
+        >
+          Skip today
+        </button>
+      </div>
+      <p className="text-xs text-zinc-500">Low HRV can lower the Train recommendation; it never raises it.</p>
     </div>
   );
 }

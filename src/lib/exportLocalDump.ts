@@ -69,7 +69,7 @@ import { todayIso } from './time';
  * Export payload schema — bump when top-level export shape changes.
  * 39: `recovery_scores[]` — missing pillar and composite scores are null, not a placeholder 60.
  */
-const FULL_LOCAL_EXPORT_SCHEMA_VERSION = 39;
+const FULL_LOCAL_EXPORT_SCHEMA_VERSION = 40;
 
 const MEANINGFUL_META_PREFIXES = [
   'workout:supplements:v1:',
@@ -98,6 +98,41 @@ export type ExportedBodyMeasurementLog = Omit<BodyMeasurementLog, 'bicep' | 'thi
   bicep: number | null;
   thigh: number | null;
 };
+
+/** Check-in row in the export: task 006 fields always present, null when not logged. */
+export type ExportedStressLog = Omit<
+  StressLog,
+  'mood' | 'energy' | 'focus' | 'irritability' | 'schoolLoad' | 'sleepHours' | 'tags'
+> & {
+  mood: StressLog['mood'] | null;
+  energy: StressLog['energy'] | null;
+  focus: StressLog['focus'] | null;
+  irritability: StressLog['irritability'] | null;
+  schoolLoad: StressLog['schoolLoad'] | null;
+  sleepHours: number | null;
+  tags: string[] | null;
+};
+
+export type ExportedReadinessLog = Omit<ReadinessLog, 'painSite'> & {
+  painSite: string | null;
+};
+
+export function toExportedStressLog(s: StressLog): ExportedStressLog {
+  return {
+    ...s,
+    mood: s.mood ?? null,
+    energy: s.energy ?? null,
+    focus: s.focus ?? null,
+    irritability: s.irritability ?? null,
+    schoolLoad: s.schoolLoad ?? null,
+    sleepHours: s.sleepHours ?? null,
+    tags: s.tags ?? null,
+  };
+}
+
+export function toExportedReadinessLog(r: ReadinessLog): ExportedReadinessLog {
+  return { ...r, painSite: r.painSite ?? null };
+}
 
 export type ExportedStrengthRatio = {
   id: string;
@@ -349,13 +384,13 @@ export type FullLocalExport = {
   cardio_logs: ExportedCardioLog[];
   bodyweight_logs: BodyweightLog[];
   body_measurement_logs: ExportedBodyMeasurementLog[];
-  readiness_logs: ReadinessLog[];
+  readiness_logs: ExportedReadinessLog[];
   nutrition_logs: ExportedNutritionLog[];
   hydration_logs: HydrationLog[];
   sleep_logs: SleepLog[];
   /** Per-day recovery scores. Missing pillars and an under-determined composite are null. */
   recovery_scores: RecoveryScore[];
-  stress_logs: StressLog[];
+  stress_logs: ExportedStressLog[];
   stress_daily_summaries: StressDailySummary[];
   cbt_thought_records: CbtThoughtRecord[];
   stoic_checkins: StoicCheckin[];
@@ -1086,12 +1121,12 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
     cardio_logs: cardio_logs_out,
     bodyweight_logs,
     body_measurement_logs: body_measurement_logs_out,
-    readiness_logs,
+    readiness_logs: readiness_logs.map(toExportedReadinessLog),
     nutrition_logs: nutrition_logs_out,
     hydration_logs,
     sleep_logs,
     recovery_scores,
-    stress_logs,
+    stress_logs: stress_logs.map(toExportedStressLog),
     stress_daily_summaries,
     cbt_thought_records,
     stoic_checkins,

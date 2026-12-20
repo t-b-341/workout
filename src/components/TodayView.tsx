@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  useAllBodyMeasurements,
+  useStressForDate,
   useAllBodyweight,
   useAllReadiness,
   useAllSessions,
@@ -24,8 +24,6 @@ import {
 import { ensureSessionPersisted, getAuthUserId, localDelete, localUpsert, flushDirty, persistSessionUpdate } from '@/lib/sync';
 import { fmtDate, todayIso } from '@/lib/time';
 import type {
-  BodyMeasurementLog,
-  BodyweightLog,
   Lift,
   NutritionPhaseMode,
   PhaseGoal,
@@ -62,7 +60,9 @@ import {
   type SessionFinishHighlights,
 } from '@/lib/stats';
 import { buildSessionRecapPayload, type SessionRecapPayload } from '@/lib/sessionRecap';
-import { ReadinessForm } from './ReadinessForm';
+import { CheckInSheet } from './CheckInSheet';
+import { TodayEntryButtons } from './TodayEntryButtons';
+import { checkinStatusLine } from '@/lib/checkinFlow';
 import { ReadinessSummary } from './ReadinessSummary';
 import { getDb } from '@/lib/db';
 import { defaultTemplateForLocalDate } from '@/lib/seed';
@@ -76,8 +76,6 @@ import {
   writeSundayMondayEarlyUnlocked,
 } from '@/lib/sundayMondayEarly';
 import { applyStandardDeload } from '@/lib/deload';
-import { BodyweightQuickLog } from './BodyweightQuickLog';
-import { BodyMeasurementsQuickLog } from './BodyMeasurementsQuickLog';
 import { SessionRecapSheet } from './SessionRecapSheet';
 import { SyncStatusBar } from './SyncStatusBar';
 import { WeekActivityStrip } from './WeekActivityStrip';
@@ -132,6 +130,8 @@ export function TodayView() {
   const [quickMode, setQuickMode] = useState(false);
   const [showStoicMoment, setShowStoicMoment] = useState(false);
   const [showOverwhelmProtocol, setShowOverwhelmProtocol] = useState(false);
+  const [checkinSheet, setCheckinSheet] = useState<'checkin' | 'train' | null>(null);
+  const todaysCheckins = useStressForDate(todayIso());
   const [recoveryPromptSessionId, setRecoveryPromptSessionId] = useState<string | null>(null);
   const hidePrescribed = useHidePrescribed();
   const disabledTemplateIds = useDisabledTemplateIds();
@@ -203,29 +203,12 @@ export function TodayView() {
   const allSets = useAllSets();
   const allSessions = useAllSessions();
   const allBodyweight = useAllBodyweight();
-  const allMeasurements = useAllBodyMeasurements();
-  const weeklyFlags = useMemo(
-    () => computeWeeklyTrackingFlags(todayIso(), allBodyweight ?? [], allMeasurements ?? []),
-    [allBodyweight, allMeasurements],
-  );
-
-  const lastWeighIn = useMemo(() => {
-    const a = allBodyweight;
-    if (!a?.length) return null;
-    return a[a.length - 1];
-  }, [allBodyweight]);
-
-  const lastMeasurement = useMemo(() => {
-    const a = allMeasurements;
-    if (!a?.length) return null;
-    return a[a.length - 1];
-  }, [allMeasurements]);
 
   const openReplayRecap = useCallback(async () => {
     if (!session?.completedAt) return;
     const p = await buildSessionRecapPayload({ session, progression: null });
     if (p) setSessionRecap(p);
-  }, [session]);
+  }, [session, setSessionRecap]);
 
   const handleAddExercise = useCallback(
     async (liftId: string) => {
@@ -348,79 +331,21 @@ export function TodayView() {
     <PageShell className={`p-4 space-y-4 ${showSessionDock && !hidePrescribed ? 'pb-24' : ''}`}>
       <PageHeader title="Today" titleAs="p" />
       <SyncStatusBar />
-      <MesoBoundaryPromptCard />
-      {!hidePrescribed && (
-        <GhostSessionPromptCard
-          onLogNow={(templateId) => {
-            setChosenTemplateId(templateId);
-            writeTodayPlanPreference({ date: todayIso(), templateId });
-          }}
-        />
-      )}
-      {isNewPhaseDay && !phaseTransitionDismissed && activePhase && (
-        <PhaseTransitionCard
-          phase={activePhase}
-          onDismiss={() => void handleDismissPhaseTransition()}
-        />
-      )}
-
-      {!hidePrescribed && (
-        <SessionHeader
-          template={activeTemplate}
-          session={session}
-          templates={programTemplates}
-          hideTemplatePicker={sundayGateActive}
-          onTemplateChange={(t) => {
-            setChosenTemplateId(t.id);
-            writeTodayPlanPreference({ date: todayIso(), templateId: t.id });
-          }}
-        />
-      )}
-
-      {!session.startedAt && !session.completedAt && (hidePrescribed || !sundayGateActive) && (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
-          {!hidePrescribed && (
-            <>
-              <div className="text-xs text-zinc-500 uppercase tracking-wider">Today&apos;s workout</div>
-              <div className="grid grid-cols-3 gap-2">
-                {sortTemplatesProgramOrder(programTemplates).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      setChosenTemplateId(t.id);
-                      writeTodayPlanPreference({ date: todayIso(), templateId: t.id });
-                    }}
-                    className={`py-2.5 px-3 rounded-xl text-sm font-medium border ${
-                      activeId === t.id
-                        ? 'bg-amber-500/15 border-amber-500/50 text-amber-100'
-                        : 'bg-zinc-950 border-zinc-800 text-zinc-300'
-                    }`}
-                  >
-                    {t.id}
-                  </button>
-                ))}
-              </div>
-              <div className="border-t border-zinc-800 pt-3" />
-            </>
-          )}
-          <button
-            type="button"
-            onClick={() => setQuickMode(true)}
-            className="w-full py-3 rounded-xl bg-zinc-800 border border-zinc-700 text-zinc-300 text-sm"
-          >
-            ⚡ Quick Session — singles &amp; doubles
-          </button>
-        </div>
-      )}
-
-      {hidePrescribed && !needsReadiness && (
-        <DailyCheckinStatusBanner
-          fullyCompleted={checkinFullyCompleted}
-          skipped={checkinSkipped}
-        />
-      )}
-
+      <TodayEntryButtons
+        onCheckIn={() => setCheckinSheet('checkin')}
+        onTrain={() => {
+          if (needsReadiness && !hidePrescribed) setCheckinSheet('train');
+          else document.getElementById('today-workout')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }}
+        trainLabel={hidePrescribed ? null : `Train · ${activeTemplate.id}${needsReadiness ? '' : ` · ${session.mode}`}`}
+        statusLine={checkinStatusLine({
+          todaysCheckins: todaysCheckins ?? [],
+          now: new Date(),
+          templateLabel: activeTemplate.id,
+          mode: session.mode,
+        })}
+      />
+      <div id="today-workout" className="space-y-4 scroll-mt-4">
       {!hidePrescribed && (
         <div className="space-y-3">
           {session.completedAt && (
@@ -432,25 +357,7 @@ export function TodayView() {
               onViewRecap={openReplayRecap}
             />
           )}
-          {needsReadiness ? (
-        <>
-          <ReadinessForm
-            session={session}
-            promptBodyweight={activeTemplate.id === 'L1'}
-            onComplete={() => setReadinessSkipSessionId(session.id)}
-          />
-          <button
-            type="button"
-            onClick={async () => {
-              await persistSessionUpdate(session, {
-                readinessCompletedAt: new Date().toISOString(),
-              });
-              setReadinessSkipSessionId(session.id);
-            }}
-            className="w-full text-xs text-zinc-500 underline underline-offset-2"
-          >Skip readiness check</button>
-        </>
-      ) : session.mode === 'skip' ? (
+          {needsReadiness ? null : session.mode === 'skip' ? (
         <>
           {readiness && (
             <ReadinessSummary readiness={readiness} session={session} allowEdit />
@@ -668,21 +575,96 @@ export function TodayView() {
           )}
         </div>
       )}
-      <WeekActivityStrip />
-      <TodayTrackers
-        session={session}
-        weeklyFlags={weeklyFlags}
-        lastWeighIn={lastWeighIn}
-        lastMeasurement={lastMeasurement}
-      />
-      <button
-        type="button"
-        onClick={() => setShowStoicMoment(true)}
-        className="w-full h-9 rounded-xl border border-zinc-800 bg-zinc-900/50 text-xs text-zinc-500 hover:text-amber-400 hover:border-zinc-700 transition-colors text-left px-3"
-      >
-        + Stoic moment
-      </button>
-      <PhaseSummaryCard />
+      </div>
+      <CollapsibleCard sectionId="today-more" title="More" summary="Plan, prompts, trackers">
+        <div className="space-y-4">
+          <MesoBoundaryPromptCard />
+          {!hidePrescribed && (
+            <GhostSessionPromptCard
+              onLogNow={(templateId) => {
+                setChosenTemplateId(templateId);
+                writeTodayPlanPreference({ date: todayIso(), templateId });
+              }}
+            />
+          )}
+          {isNewPhaseDay && !phaseTransitionDismissed && activePhase && (
+            <PhaseTransitionCard
+              phase={activePhase}
+              onDismiss={() => void handleDismissPhaseTransition()}
+            />
+          )}
+
+          {!hidePrescribed && (
+            <SessionHeader
+              template={activeTemplate}
+              session={session}
+              templates={programTemplates}
+              hideTemplatePicker={sundayGateActive}
+              onTemplateChange={(t) => {
+                setChosenTemplateId(t.id);
+                writeTodayPlanPreference({ date: todayIso(), templateId: t.id });
+              }}
+            />
+          )}
+
+          {!session.startedAt && !session.completedAt && (hidePrescribed || !sundayGateActive) && (
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
+              {!hidePrescribed && (
+                <>
+                  <div className="text-xs text-zinc-500 uppercase tracking-wider">Today&apos;s workout</div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {sortTemplatesProgramOrder(programTemplates).map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          setChosenTemplateId(t.id);
+                          writeTodayPlanPreference({ date: todayIso(), templateId: t.id });
+                        }}
+                        className={`py-2.5 px-3 rounded-xl text-sm font-medium border ${
+                          activeId === t.id
+                            ? 'bg-amber-500/15 border-amber-500/50 text-amber-100'
+                            : 'bg-zinc-950 border-zinc-800 text-zinc-300'
+                        }`}
+                      >
+                        {t.id}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="border-t border-zinc-800 pt-3" />
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => setQuickMode(true)}
+                className="w-full py-3 rounded-xl bg-zinc-800 border border-zinc-700 text-zinc-300 text-sm"
+              >
+                ⚡ Quick Session — singles &amp; doubles
+              </button>
+            </div>
+          )}
+
+          {hidePrescribed && !needsReadiness && (
+            <DailyCheckinStatusBanner
+              fullyCompleted={checkinFullyCompleted}
+              skipped={checkinSkipped}
+            />
+          )}
+
+          <WeekActivityStrip />
+          <TodayTrackers
+            session={session}
+          />
+          <button
+            type="button"
+            onClick={() => setShowStoicMoment(true)}
+            className="w-full h-9 rounded-xl border border-zinc-800 bg-zinc-900/50 text-xs text-zinc-500 hover:text-amber-400 hover:border-zinc-700 transition-colors text-left px-3"
+          >
+            + Stoic moment
+          </button>
+          <PhaseSummaryCard />
+        </div>
+      </CollapsibleCard>
       {!hidePrescribed && showSessionDock && allSets && (
         <SessionContextDock session={session} prescriptions={displayPrescriptions ?? []} allSets={allSets} />
       )}
@@ -730,50 +712,18 @@ export function TodayView() {
       {showOverwhelmProtocol && (
         <OverwhelmProtocol onClose={() => setShowOverwhelmProtocol(false)} />
       )}
+      {checkinSheet === 'checkin' && <CheckInSheet mode="checkin" onClose={() => setCheckinSheet(null)} />}
+      {checkinSheet === 'train' && (
+        <CheckInSheet
+          mode="train"
+          session={session}
+          onReadinessDone={() => setReadinessSkipSessionId(session.id)}
+          onClose={() => setCheckinSheet(null)}
+        />
+      )}
     </PageShell>
   );
 }
-
-function daysSince(latestIso: string | null, today: string): number {
-  if (!latestIso) return Number.POSITIVE_INFINITY;
-  const ms = Date.parse(`${today}T00:00:00`) - Date.parse(`${latestIso}T00:00:00`);
-  return Math.floor(ms / (24 * 60 * 60 * 1000));
-}
-
-function computeWeeklyTrackingFlags(
-  today: string,
-  bodyweight: { date: string }[],
-  measurements: { date: string }[],
-): { bodyweightOverdue: boolean; measurementsOverdue: boolean } {
-  const latestBwDate = bodyweight.length > 0 ? bodyweight[bodyweight.length - 1].date : null;
-  const latestMeasureDate = measurements.length > 0 ? measurements[measurements.length - 1].date : null;
-  return {
-    bodyweightOverdue: daysSince(latestBwDate, today) >= 7,
-    measurementsOverdue: daysSince(latestMeasureDate, today) >= 7,
-  };
-}
-
-function WeeklyTrackingReminder({
-  bodyweightOverdue,
-  measurementsOverdue,
-}: {
-  bodyweightOverdue: boolean;
-  measurementsOverdue: boolean;
-}) {
-  return (
-    <div className="rounded-2xl border border-amber-500/45 bg-amber-950/30 px-4 py-3 text-sm text-amber-100">
-      <div className="font-medium">Weekly tracking reminder</div>
-      <div className="text-amber-200/85 text-xs mt-1">
-        {bodyweightOverdue && measurementsOverdue
-          ? 'Bodyweight and body measurements are 1+ week old.'
-          : bodyweightOverdue
-            ? 'Bodyweight is 1+ week old.'
-            : 'Body measurements are 1+ week old.'}
-      </div>
-    </div>
-  );
-}
-
 
 const MACRO_TREND_DISMISS_PREFIX = 'workout:macroTrendDismiss:';
 
@@ -896,14 +846,8 @@ function oneLinePreview(text: string): string {
 
 function TodayTrackers({
   session,
-  weeklyFlags,
-  lastWeighIn,
-  lastMeasurement,
 }: {
   session: SessionLog;
-  weeklyFlags: { bodyweightOverdue: boolean; measurementsOverdue: boolean };
-  lastWeighIn: BodyweightLog | null;
-  lastMeasurement: BodyMeasurementLog | null;
 }) {
   const date = todayIso();
   const cardio = useThisWeekCardio();
@@ -938,29 +882,12 @@ function TodayTrackers({
     ? SUPPLEMENT_ITEMS.filter(({ id }) => Boolean(supplements[id])).length
     : 0;
   const noteSummary = oneLinePreview(normalizeDayNotesValue(notesRow?.value).text);
-  const bodyweightSummary = lastWeighIn
-    ? lastWeighIn.date === date
-      ? `${lastWeighIn.bodyweight} lb today`
-      : `${lastWeighIn.bodyweight} lb`
-    : 'No entries yet';
-  const measurementSummary = lastMeasurement
-    ? `W ${lastMeasurement.waist} · A ${lastMeasurement.abdomen} · H ${lastMeasurement.hips}`
-    : 'No entries yet';
-  const weeklySummary =
-    weeklyFlags.bodyweightOverdue && weeklyFlags.measurementsOverdue
-      ? 'Bodyweight and measurements are 1+ week old'
-      : weeklyFlags.bodyweightOverdue
-        ? 'Bodyweight is 1+ week old'
-        : weeklyFlags.measurementsOverdue
-          ? 'Measurements are 1+ week old'
-          : 'Up to date';
   const macroSummary =
     macroAdvice === undefined
       ? '…'
       : macroDismissed
         ? 'Dismissed'
         : (macroAdvice.lines[0] ?? 'No hint');
-  const lastLoggedSummary = lastWeighIn ? `${lastWeighIn.bodyweight} lb` : 'No weigh-in yet';
 
   return (
     <div className="space-y-2">
@@ -990,65 +917,11 @@ function TodayTrackers({
       <CollapsibleCard sectionId="notes" title="Day's notes" summary={noteSummary}>
         <DayNotesCard date={date} />
       </CollapsibleCard>
-      <CollapsibleCard sectionId="bodyweight" title="Bodyweight" summary={bodyweightSummary}>
-        <BodyweightQuickLog
-          date={date}
-          subtitle="Doesn&apos;t have to be lower day — updates the BW chart for this date."
-        />
-      </CollapsibleCard>
-      <CollapsibleCard sectionId="measurements" title="Body measurements" summary={measurementSummary}>
-        <BodyMeasurementsQuickLog date={date} />
-      </CollapsibleCard>
-      <CollapsibleCard sectionId="weekly" title="Weekly tracking reminder" summary={weeklySummary}>
-        {weeklyFlags.bodyweightOverdue || weeklyFlags.measurementsOverdue ? (
-          <WeeklyTrackingReminder
-            bodyweightOverdue={weeklyFlags.bodyweightOverdue}
-            measurementsOverdue={weeklyFlags.measurementsOverdue}
-          />
-        ) : (
-          <p className="rounded-2xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-zinc-400">
-            Bodyweight and measurements are up to date.
-          </p>
-        )}
-      </CollapsibleCard>
       <CollapsibleCard sectionId="macro" title="Macro trend hint" summary={macroSummary}>
         <MacroTrendTodayBanner />
         {macroAdvice !== undefined && (macroDismissed || macroAdvice.lines.length === 0) && (
           <p className="px-1 pt-1 text-sm text-zinc-500">No fueling hint right now.</p>
         )}
-      </CollapsibleCard>
-      <CollapsibleCard sectionId="lastLogged" title="Last logged" summary={lastLoggedSummary}>
-        <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 py-2.5 space-y-1.5">
-          <div className="text-[11px] uppercase tracking-wider text-zinc-500">Last logged</div>
-          <div className="text-sm text-zinc-300">
-            <span className="text-zinc-500">Weigh-in </span>
-            {lastWeighIn ? (
-              <>
-                <span className="text-zinc-200">{fmtDate(lastWeighIn.date, 'MMM d, yyyy')}</span>
-                <span className="text-zinc-600"> · </span>
-                <span className="font-mono text-zinc-100">{lastWeighIn.bodyweight}</span>
-                <span className="text-zinc-500 text-xs"> lb</span>
-              </>
-            ) : (
-              <span className="text-zinc-600">No entries yet</span>
-            )}
-          </div>
-          <div className="text-sm text-zinc-300">
-            <span className="text-zinc-500">Measurements </span>
-            {lastMeasurement ? (
-              <>
-                <span className="text-zinc-200">{fmtDate(lastMeasurement.date, 'MMM d, yyyy')}</span>
-                <span className="text-zinc-600"> · </span>
-                <span className="font-mono text-zinc-100">
-                  W {lastMeasurement.waist} · A {lastMeasurement.abdomen} · H {lastMeasurement.hips}
-                </span>
-                <span className="text-zinc-500 text-xs"> in</span>
-              </>
-            ) : (
-              <span className="text-zinc-600">No entries yet</span>
-            )}
-          </div>
-        </div>
       </CollapsibleCard>
     </div>
   );

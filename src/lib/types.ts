@@ -322,6 +322,8 @@ export type ReadinessLog = {
   mindfulnessMinutes?: number;
   /** ISO timestamp (for ordering in case of multiple). */
   createdAt: string;
+  /** Injury site key (see injurySites.ts) when pain was reported before the session; caps mode at light. */
+  painSite?: string;
 };
 
 /** Mindfulness session: optional 1–60 min duration and/or wall-clock log time. */
@@ -655,6 +657,11 @@ export type CbtThoughtRecord = {
 };
 
 /** Momentary stress check-in: timestamp + 1–5 (higher = more stressed). Multiple per day allowed. */
+/**
+ * General check-in row (task 006). Started as the stress check-in; the name stays to avoid
+ * touching sync/export/history. Several per day are allowed. Old rows have only `rating`
+ * (plus comment/kidsDay/workDay); the newer fields are optional.
+ */
 export type StressLog = {
   id: string;
   userId?: string;
@@ -670,6 +677,20 @@ export type StressLog = {
   kidsDay?: boolean;
   /** Work shift logged on this check-in. */
   workDay?: boolean;
+  /** 1 = low, 3 = okay, 5 = great. */
+  mood?: 1 | 2 | 3 | 4 | 5;
+  /** 1 = drained, 3 = normal, 5 = charged. */
+  energy?: 1 | 2 | 3 | 4 | 5;
+  /** 1 = scattered, 3 = okay, 5 = locked in. */
+  focus?: 1 | 2 | 3 | 4 | 5;
+  /** 1 = not at all, 3 = somewhat, 5 = very irritable. */
+  irritability?: 1 | 2 | 3 | 4 | 5;
+  /** School/study load today: 0 = none, 1 = light, 2 = moderate, 3 = heavy. */
+  schoolLoad?: 0 | 1 | 2 | 3;
+  /** Hours slept last night (asked once per local day). */
+  sleepHours?: number;
+  /** Free-text tags; the app offers school, work, kids, sleep, Sarah. */
+  tags?: string[];
 };
 
 export type OverwhelmTier = 1 | 2 | 3;
