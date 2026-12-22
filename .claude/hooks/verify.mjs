@@ -46,10 +46,11 @@ if (input.stop_hook_active && fp === state.red) {
 
 const checks = ["typecheck", "lint", "test"];
 for (const name of checks) {
-  const r = spawnSync("npm", ["run", "-s", name], { cwd: root, encoding: "utf8", maxBuffer: 64 << 20 });
+  // Through a shell: on Windows npm is npm.cmd, which spawnSync can't start directly.
+  const r = spawnSync(`npm run -s ${name}`, { cwd: root, encoding: "utf8", maxBuffer: 64 << 20, shell: true });
   if (r.status !== 0) {
     save({ ...state, red: fp });
-    const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim().split("\n").slice(-40).join("\n");
+    const out = `${r.error ?? ""}${r.stdout ?? ""}${r.stderr ?? ""}`.trim().split("\n").slice(-40).join("\n");
     process.stderr.write(
       `verify: \`npm run ${name}\` failed. Fix it before finishing. Last output:\n${out}\n`
     );
