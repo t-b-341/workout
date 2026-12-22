@@ -538,10 +538,12 @@ export type RelationshipCheckin = {
   userId: string;
   date: string;
 
-  moodState: number;
-  anxietyLevel: number;
+  /** Only on rows saved before task 007 moved mood to the check-in; read through `dayMood`. */
+  moodState?: number;
+  anxietyLevel?: number;
 
-  connectionRating: number;
+  /** Absent when the question was skipped. */
+  connectionRating?: number;
   turnedToward: boolean | null;
   expressedAppreciation: boolean | null;
   physicalAffection: boolean | null;
@@ -691,6 +693,15 @@ export type StressLog = {
   sleepHours?: number;
   /** Free-text tags; the app offers school, work, kids, sleep, Sarah. */
   tags?: string[];
+};
+
+/** One free-text note per local calendar day. */
+export type DayNote = {
+  id: string;
+  userId?: string;
+  date: string;
+  text: string;
+  updatedAt: string;
 };
 
 export type OverwhelmTier = 1 | 2 | 3;

@@ -4,16 +4,17 @@ import {
   collectPageErrors,
   countDexieRows,
   expectNoHorizontalOverflow,
+  expectReadinessDone,
+  expectReadinessNeeded,
+  expectTappableWithoutScrolling,
   fixedNowPlusDays,
   installFixedClock,
+  openMore,
   signIn,
   skipReadiness,
+  trainButton,
 } from './helpers';
 import { seedHistoryWeeks } from './seed';
-
-// iPhone 12's viewport is 63px shorter than Pixel 5's; Start workout lands behind the
-// bottom nav. Layout fix + a stricter fold check are tracked in docs/tasks/005-today-fold.md.
-const FOLD_SKIP_REASON = 'Task 005: Start workout is below the fold on the iPhone 12 viewport';
 
 const ROUTES = ['/', '/recovery', '/history', '/cardio', '/program', '/program/meso-analysis', '/settings'] as const;
 
@@ -86,7 +87,7 @@ test.describe('signed-in app', () => {
   test('logs a set, finishes the session, and keeps Done after reload', async ({ page }) => {
     const errors = collectPageErrors(page);
     await page.goto('/');
-    await expect(page.getByRole('button', { name: 'Skip readiness check' })).toBeVisible();
+    await expectReadinessNeeded(page, 'U1');
     await skipReadiness(page);
     await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
     await page.getByRole('button', { name: 'Start workout' }).click();
@@ -112,7 +113,7 @@ test.describe('signed-in app', () => {
   test('keeps sets when set_logs uploads fail and shows the failed status', async ({ page }) => {
     const errors = collectPageErrors(page);
     await page.goto('/');
-    await expect(page.getByRole('button', { name: 'Skip readiness check' })).toBeVisible();
+    await expectReadinessNeeded(page, 'U1');
     await skipReadiness(page);
     await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
     await page.getByRole('button', { name: 'Start workout' }).click();
@@ -146,6 +147,8 @@ test.describe('signed-in app', () => {
   });
 
   test('pulls 2,500 set logs for one session past the 1,000 row cap', async ({ page }) => {
+    // Playwright's WebKit on Windows writes IndexedDB slowly: all rows arrive, after about 40 s.
+    test.setTimeout(150_000);
     const errors = collectPageErrors(page);
     const sessionId = 'e2e-paged-session';
     await page.addInitScript((seededSessionId: string) => {
@@ -210,7 +213,7 @@ test.describe('signed-in app', () => {
           };
         });
       }, { userId: E2E_USER_ID });
-    }, { timeout: 30_000 }).toEqual({
+    }, { timeout: 120_000 }).toEqual({
       count: 2500,
       sessionIds: [sessionId],
     });
@@ -221,6 +224,7 @@ test.describe('signed-in app', () => {
   test('does not create a session or supplement row until the user acts', async ({ page }) => {
     const errors = collectPageErrors(page);
     await page.goto('/');
+    await openMore(page);
     await expect(page.getByRole('button', { name: 'L1', exact: true })).toBeVisible();
     // Collapsed trackers do not mount, so viewing Today cannot write a supplement row.
     await expect(page.getByRole('checkbox', { name: 'ZMA' })).toHaveCount(0);
@@ -255,37 +259,35 @@ test.describe('signed-in app', () => {
   test('skipped readiness stays dismissed after leaving Today and after reload', async ({ page }) => {
     const errors = collectPageErrors(page);
     await page.goto('/');
-    await expect(page.getByRole('button', { name: 'L1', exact: true })).toBeVisible();
+    await openMore(page);
     await page.getByRole('button', { name: 'L1', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Skip readiness check' })).toBeVisible();
+    await expectReadinessNeeded(page, 'L1');
     await skipReadiness(page);
     await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
-    await expect(page.getByText('How are you walking in?')).toHaveCount(0);
+    await expectReadinessDone(page, 'L1');
 
     await page.getByRole('navigation').getByRole('link', { name: 'History' }).click();
     await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
     await page.getByRole('navigation').getByRole('link', { name: 'Today' }).click();
     await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Skip readiness check' })).toHaveCount(0);
-    await expect(page.getByText('How are you walking in?')).toHaveCount(0);
+    await expectReadinessDone(page, 'L1');
 
     await page.reload();
-    await expect(page.getByRole('navigation').getByRole('link', { name: 'Today' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Skip readiness check' })).toHaveCount(0);
-    await expect(page.getByText('How are you walking in?')).toHaveCount(0);
+    await expectReadinessDone(page, 'L1');
     // pullAll({ full: true }) clears local rows and writes them back from the stub.
     await page.waitForTimeout(2_000);
     await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
-    await expect(page.getByText('How are you walking in?')).toHaveCount(0);
+    await expectReadinessDone(page, 'L1');
 
-    // The prompt is per session: a template with no readinessCompletedAt still asks.
+    // Readiness is per session: a template with no readinessCompletedAt still asks.
+    await openMore(page);
     await page.getByRole('button', { name: 'U2', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Skip readiness check' })).toBeVisible();
-    await expect(page.getByText('How are you walking in?')).toBeVisible();
+    await expectReadinessNeeded(page, 'U2');
+    await expect(page.getByRole('button', { name: 'Start workout' })).toHaveCount(0);
     await page.getByRole('button', { name: 'L1', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
-    await expect(page.getByText('How are you walking in?')).toHaveCount(0);
+    await expectReadinessDone(page, 'L1');
 
     expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
   });
@@ -389,21 +391,16 @@ test.describe('signed-in app', () => {
     expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
   });
 
-  test('keeps the workout in the first viewport and remembers an open tracker', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name === 'Mobile Safari', FOLD_SKIP_REASON);
+  test('keeps the workout in the first viewport and remembers an open tracker', async ({ page }) => {
     const errors = collectPageErrors(page);
     await page.goto('/');
 
-    const readiness = page.getByText('How are you walking in?', { exact: true });
-    await expect(readiness).toBeVisible();
-    const readinessBox = await documentBox(readiness);
-    expect(readinessBox.scrollY).toBe(0);
-    expect(readinessBox.top).toBeGreaterThanOrEqual(0);
-    expect(readinessBox.top).toBeLessThan(readinessBox.viewportHeight);
+    await expectTappableWithoutScrolling(page, page.getByRole('button', { name: 'Check in', exact: true }), 'Check in');
+    await expectTappableWithoutScrolling(page, trainButton(page), 'Train');
+    await openMore(page);
 
     const trackerNames = [
       /^Cardio this week/,
-      /^Pull-ups this week/,
       /^Mindfulness\b/,
       /^Work day\b/,
       /^Supplements\b/,
@@ -423,10 +420,7 @@ test.describe('signed-in app', () => {
 
     await skipReadiness(page);
     const start = page.getByRole('button', { name: 'Start workout' });
-    await expect(start).toBeVisible();
-    const startBox = await documentBox(start);
-    expect(startBox.top).toBeGreaterThanOrEqual(0);
-    expect(startBox.bottom).toBeLessThanOrEqual(startBox.viewportHeight);
+    await expectTappableWithoutScrolling(page, start, 'Start workout');
 
     await start.click();
     await expect(page.getByText('How recovered do you feel right now?')).toBeVisible();
@@ -453,42 +447,33 @@ test.describe('signed-in app', () => {
   });
 
   const TRAINING_DAYS = [
-    { label: 'Monday', offset: 0, heading: 'Monday — Upper (Full)' },
-    { label: 'Tuesday', offset: 1, heading: 'Tuesday — Lower (Full)' },
-    { label: 'Wednesday', offset: 2, heading: 'Wednesday — Upper (Full)' },
-    { label: 'Thursday', offset: 3, heading: 'Thursday — Lower (Mini)' },
-    { label: 'Friday', offset: 4, heading: 'Friday — Upper (Mini)' },
-    { label: 'Saturday', offset: 5, heading: 'Saturday — Lower (Mini)' },
+    { label: 'Monday', template: 'U1', offset: 0, heading: 'Monday — Upper (Full)' },
+    { label: 'Tuesday', template: 'L1', offset: 1, heading: 'Tuesday — Lower (Full)' },
+    { label: 'Wednesday', template: 'U2', offset: 2, heading: 'Wednesday — Upper (Full)' },
+    { label: 'Thursday', template: 'L2', offset: 3, heading: 'Thursday — Lower (Mini)' },
+    { label: 'Friday', template: 'U3', offset: 4, heading: 'Friday — Upper (Mini)' },
+    { label: 'Saturday', template: 'L3', offset: 5, heading: 'Saturday — Lower (Mini)' },
   ] as const;
 
   for (const day of TRAINING_DAYS) {
-    test(`Start workout stays 16px above the fold on ${day.label}`, async ({ page }, testInfo) => {
-      test.skip(testInfo.project.name === 'Mobile Safari', FOLD_SKIP_REASON);
-      const errors = collectPageErrors(page);
+    test(`Check in, Train and Start workout need no scrolling on ${day.label}`, async ({ page }) => {
+        const errors = collectPageErrors(page);
       await installFixedClock(page, fixedNowPlusDays(day.offset));
       await page.goto('/');
-      await expect(page.getByRole('heading', { name: day.heading })).toBeVisible();
+      await expectReadinessNeeded(page, day.template);
       await expect(page.getByRole('status')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
-      // The skip control sits under the readiness form, so a tap scrolls it
-      // into view. The fold check is the unscrolled page.
+      const checkIn = page.getByRole('button', { name: 'Check in', exact: true });
+      await expectTappableWithoutScrolling(page, checkIn, 'Check in');
+      await expectTappableWithoutScrolling(page, trainButton(page), 'Train');
+
       await skipReadiness(page);
-      const start = page.getByRole('button', { name: 'Start workout' });
-      await expect(start).toBeVisible();
       await expect(page.getByRole('status')).toBeVisible();
-      await page.evaluate(() => window.scrollTo(0, 0));
-      const startBox = await documentBox(start);
-      const headingHeight = await page.getByRole('heading', { name: day.heading }).evaluate((el) => {
-        return el.getBoundingClientRect().height;
-      });
-      console.log(
-        `${day.label} Start workout bottom=${startBox.bottom} scrollY=${startBox.scrollY} viewport=${startBox.viewportHeight} spare=${startBox.viewportHeight - startBox.bottom} heading=${headingHeight}`,
-      );
-      expect(startBox.scrollY).toBe(0);
-      expect(
-        startBox.bottom,
-        `${day.label} Start workout bottom ${startBox.bottom}px, viewport ${startBox.viewportHeight}px`,
-      ).toBeLessThanOrEqual(startBox.viewportHeight - 16);
+      await expectTappableWithoutScrolling(page, checkIn, 'Check in after readiness');
+      await expectTappableWithoutScrolling(page, trainButton(page), 'Train after readiness');
+      await expectTappableWithoutScrolling(page, page.getByRole('button', { name: 'Start workout' }), 'Start workout');
+      await openMore(page);
+      await expect(page.getByRole('heading', { name: day.heading })).toBeVisible();
       await expectNoHorizontalOverflow(page);
       expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
     });
@@ -498,8 +483,10 @@ test.describe('signed-in app', () => {
     const errors = collectPageErrors(page);
     await installFixedClock(page, fixedNowPlusDays(6));
     await page.goto('/');
+    await openMore(page);
     await expect(page.getByRole('heading', { name: 'Sunday — Optional' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Skip readiness check' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Quick Session/ })).toBeVisible();
+    await expect(trainButton(page)).toBeVisible();
     await skipReadiness(page);
 
     await expect(page.getByText("Monday's workout", { exact: true })).toBeVisible();
@@ -520,6 +507,7 @@ test.describe('signed-in app', () => {
   test('session note saves on the session and rests as one row', async ({ page }) => {
     const errors = collectPageErrors(page);
     await page.goto('/');
+    await openMore(page);
     await expect(page.getByRole('heading', { name: 'Monday — Upper (Full)' })).toBeVisible();
     const add = page.getByRole('button', { name: 'Add session note', exact: true });
     await expect(add).toBeVisible();
@@ -579,7 +567,7 @@ test.describe('signed-in app', () => {
     test.setTimeout(120_000);
     const errors = collectPageErrors(page);
     await page.goto('/');
-    await page.getByRole('button', { name: 'U1', exact: true }).click();
+    await expectReadinessNeeded(page, 'U1');
     await skipReadiness(page);
     await page.getByRole('button', { name: 'Start workout' }).click();
     await page.getByRole('button', { name: '5', exact: true }).click();
@@ -670,7 +658,7 @@ test.describe('signed-in app', () => {
   test('overwhelm trigger stays clear of the session Jump button', async ({ page }) => {
     const errors = collectPageErrors(page);
     await page.goto('/');
-    await expect(page.getByRole('button', { name: 'Skip readiness check' })).toBeVisible();
+    await expectReadinessNeeded(page, 'U1');
     await skipReadiness(page);
     await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
     await page.getByRole('button', { name: 'Start workout' }).click();
@@ -723,8 +711,10 @@ test.describe('signed-in app', () => {
     await expect(page.getByRole('button', { name: 'Show prescribed sessions on Today' })).toBeVisible();
 
     await page.getByRole('navigation').getByRole('link', { name: 'Today' }).click();
+    await openMore(page);
     await expect(page.getByText("Today's workout")).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Skip readiness check' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Check in', exact: true })).toBeVisible();
+    await expect(trainButton(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Quick Session/ })).toBeVisible();
 
     await page.getByRole('link', { name: 'Settings' }).click();
@@ -732,6 +722,7 @@ test.describe('signed-in app', () => {
     await expect(page.getByRole('button', { name: 'Hide prescribed sessions on Today' })).toBeVisible();
     await page.getByRole('navigation').getByRole('link', { name: 'Today' }).click();
     await expect(page.getByText("Today's workout")).toBeVisible();
+    await expect(trainButton(page)).toBeVisible();
     expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
   });
 
@@ -806,6 +797,106 @@ test.describe('signed-in app', () => {
     await page.reload();
     await expect(page.getByRole('button', { name: /^Sleep/ })).toContainText('7.5 h, quality 4');
     expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
+  });
+
+  test('check-in mood shows in History and in the relationship form', async ({ page }) => {
+    const errors = collectPageErrors(page);
+    await page.addInitScript(() => {
+      if (localStorage.getItem('e2e:db:stress_logs')) return;
+      const row = { user_id: '00000000-0000-4000-8000-000000000001', rating: 3, date: '2026-11-09' };
+      localStorage.setItem(
+        'e2e:db:stress_logs',
+        JSON.stringify([
+          { ...row, id: 'c1', logged_at: '2026-11-09T14:00:00.000Z', mood: 1, updated_at: '2026-11-09T14:00:00.000Z' },
+          { ...row, id: 'c2', logged_at: '2026-11-09T15:00:00.000Z', mood: 2, updated_at: '2026-11-09T15:00:00.000Z' },
+          { ...row, id: 'c3', logged_at: '2026-11-09T15:30:00.000Z', updated_at: '2026-11-09T15:30:00.000Z' },
+        ]),
+      );
+    });
+    await page.goto('/history');
+    await page.getByRole('tab', { name: 'Weeks' }).click();
+    await expect(page.getByText('Mood trend')).toBeVisible();
+    await expect(page.getByText('1.5/5')).toBeVisible();
+
+    await page.goto('/recovery');
+    await page.getByRole('button', { name: /^Relationship/ }).click();
+    await page.getByText("Log today's check-in").click();
+    await expect(page.getByText('Mood today 1.5/5')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
+  });
+
+  test('relationship check-in leaves a skipped connection and mood blank', async ({ page }) => {
+    await page.goto('/recovery');
+    const row = page.getByRole('button', { name: /^Relationship/ });
+    await row.click();
+    await page.getByText("Log today's check-in").click();
+    await expect(page.getByText('No mood logged today')).toBeVisible();
+    const save = page.getByRole('button', { name: 'Save check-in' });
+    await expect(save).toBeDisabled();
+    await page.getByRole('button', { name: 'Yes', exact: true }).first().click();
+    await save.click();
+    await expect(row).toContainText('Logged');
+    const stored = () => page.evaluate(() => localStorage.getItem('e2e:db:relationship_checkins') ?? '');
+    await expect.poll(stored).toContain('turned_toward');
+    expect(await stored()).not.toContain('connection_rating');
+    expect(await stored()).not.toContain('mood_state');
+  });
+
+  test('a day note saved before v40 survives the upgrade and uploads', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /^More/ })).toBeVisible();
+    // A static file on the same origin, so the app is not holding the database open.
+    await page.goto('/file.svg');
+    await page.evaluate(async (userId) => {
+      const name = `workout-${userId}`;
+      const done = <T,>(req: IDBRequest<T>) =>
+        new Promise<T>((resolve, reject) => {
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      const current = await done(indexedDB.open(name));
+      const names = [...current.objectStoreNames].filter((n) => n !== 'day_notes');
+      const tx = current.transaction(names);
+      const stores = await Promise.all(
+        names.map(async (n) => {
+          const store = tx.objectStore(n);
+          return {
+            name: n,
+            keyPath: store.keyPath,
+            indexes: [...store.indexNames].map((i) => {
+              const { keyPath, unique, multiEntry } = store.index(i);
+              return { name: i, keyPath, unique, multiEntry };
+            }),
+            rows: await done(store.getAll()),
+          };
+        }),
+      );
+      current.close();
+      await done(indexedDB.deleteDatabase(name));
+      const open = indexedDB.open(name, 390); // Dexie stores version 39 as 390.
+      open.onupgradeneeded = () => {
+        for (const s of stores) {
+          const store = open.result.createObjectStore(s.name, { keyPath: s.keyPath });
+          for (const i of s.indexes) {
+            store.createIndex(i.name, i.keyPath, { unique: i.unique, multiEntry: i.multiEntry });
+          }
+          for (const r of s.rows) store.put(r);
+        }
+        open.transaction!.objectStore('meta').put({
+          key: 'workout:dayNotes:v1:2026-11-09',
+          value: { text: 'Old note', updatedAt: '2026-11-09T15:00:00.000Z' },
+        });
+      };
+      (await done(open)).close();
+    }, E2E_USER_ID);
+
+    await page.goto('/');
+    await page.getByRole('button', { name: /^More/ }).click();
+    await expect(page.getByRole('button', { name: /^Day's notes/ })).toContainText('Old note');
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('e2e:db:day_notes') ?? ''), { timeout: 45_000 })
+      .toContain('Old note');
   });
 
   test('the gear link on Today opens /settings', async ({ page }) => {

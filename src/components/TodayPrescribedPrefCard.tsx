@@ -7,7 +7,11 @@ import {
   toggleTemplateDisabled,
   useDisabledMeasureFields,
   toggleMeasureFieldDisabled,
+  OPTIONAL_QUICK_TIERS,
+  toggleQuickTierDisabled,
+  useDisabledQuickTiers,
 } from '@/lib/todayPrefs';
+import { TIER_NAMES } from '@/lib/quickSession';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getDb } from '@/lib/db';
 import { sortTemplatesProgramOrder } from '@/lib/seed';
@@ -118,6 +122,39 @@ export function VisibleMeasurementsCard() {
                 aria-pressed={enabled}
                 aria-label={enabled ? `Hide ${f.label}` : `Show ${f.label}`}
                 onClick={() => void toggleMeasureFieldDisabled(f.key)}
+                className={`shrink-0 h-7 w-12 rounded-full relative transition-colors ${enabled ? 'bg-amber-500' : 'bg-zinc-700'}`}
+              >
+                <span className={`absolute top-1 h-5 w-5 rounded-full bg-zinc-950 transition-[left] ${enabled ? 'left-6' : 'left-1'}`} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function QuickSessionLengthsCard() {
+  const disabled = useDisabledQuickTiers() ?? [];
+
+  return (
+    <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 space-y-2">
+      <div className="text-xs uppercase tracking-wider text-zinc-500">Quick Session lengths</div>
+      <p className="text-xs text-zinc-500">
+        {TIER_NAMES.coffee} always shows. With the others off, Quick Session opens straight to it. This device only.
+      </p>
+      <div className="space-y-1.5">
+        {OPTIONAL_QUICK_TIERS.map((tier) => {
+          const enabled = !disabled.includes(tier);
+          const name = TIER_NAMES[tier];
+          return (
+            <div key={tier} className="flex items-center justify-between gap-3">
+              <span className="text-sm text-zinc-200">{name}</span>
+              <button
+                type="button"
+                aria-pressed={enabled}
+                aria-label={enabled ? `Hide ${name}` : `Show ${name}`}
+                onClick={() => void toggleQuickTierDisabled(tier)}
                 className={`shrink-0 h-7 w-12 rounded-full relative transition-colors ${enabled ? 'bg-amber-500' : 'bg-zinc-700'}`}
               >
                 <span className={`absolute top-1 h-5 w-5 rounded-full bg-zinc-950 transition-[left] ${enabled ? 'left-6' : 'left-1'}`} />

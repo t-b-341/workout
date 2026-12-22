@@ -3,8 +3,10 @@
 Versioned, ordered, append-only. To add a column, table, index, RLS policy
 or trigger:
 
-1. Create a new file `NNNN_<short-feature>.sql` where `NNNN` is the next
-   four-digit serial. **Never edit a previously committed migration.**
+1. Create a new file `YYYYMMDDHHMMSS_<short-feature>.sql` (UTC). Files up to `0062`
+   use a four-digit serial; production moved to timestamps with
+   `20261220183136_checkin_fields`, so a new serial would sort before it.
+   **Never edit a previously committed migration.**
 2. At the top of the file, add a comment block explaining the change and a
    rollback hint (the SQL you would run if you needed to back out, even if
    it's destructive — it's a forcing function for you to think about it):

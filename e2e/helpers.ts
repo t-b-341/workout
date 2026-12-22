@@ -1,4 +1,4 @@
-import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { E2E_USER_ID } from '../src/lib/supabase/e2eStub';
 
 /**
@@ -94,15 +94,60 @@ export async function countDexieRows(page: Page, table: string): Promise<number>
   );
 }
 
+/** Train on Today. Reads "Train · U1" until readiness is answered or skipped, then "Train · U1 · standard". */
+export function trainButton(page: Page) {
+  return page.getByRole('button', { name: /^Train · / });
+}
+
+export async function expectReadinessNeeded(page: Page, templateId: string) {
+  await expect(page.getByRole('button', { name: `Train · ${templateId}`, exact: true })).toBeVisible();
+}
+
+export async function expectReadinessDone(page: Page, templateId: string) {
+  await expect(
+    page.getByRole('button', { name: new RegExp(`^Train · ${templateId} · (standard|light|skip)$`) }),
+  ).toBeVisible();
+}
+
 /**
- * Click "Skip readiness check" until the readiness form actually goes away.
+ * Open the Train sheet and tap "Skip check" until readiness is settled.
  * On WebKit a click that lands before React hydrates is dropped (seen 2/15 in a
  * probe, and as a CI flake), so a single click is not enough.
  */
 export async function skipReadiness(page: Page) {
-  const skip = page.getByRole('button', { name: 'Skip readiness check' });
+  const skip = page.getByRole('button', { name: 'Skip check' });
   await expect(async () => {
-    if (await skip.isVisible()) await skip.click({ timeout: 2_000 });
-    await expect(skip).toBeHidden({ timeout: 2_000 });
+    if (!(await skip.isVisible())) await trainButton(page).click({ timeout: 2_000 });
+    await skip.click({ timeout: 2_000 });
+    await expect(page.getByTestId('checkin-sheet')).toBeHidden({ timeout: 2_000 });
+    await expect(trainButton(page)).toHaveText(/ · (standard|light|skip)$/, { timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
+}
+
+/** Expand "More" on Today (plan, prompts, trackers). It stays open across reloads. */
+export async function openMore(page: Page) {
+  const more = page.getByRole('button', { name: /^More · / });
+  await expect(async () => {
+    if ((await more.getAttribute('aria-expanded', { timeout: 2_000 })) !== 'true') await more.click({ timeout: 2_000 });
+    await expect(more).toHaveAttribute('aria-expanded', 'true', { timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
+/**
+ * The control is usable on the unscrolled page: its top, centre and bottom edge each win a
+ * hit-test, so nothing fixed (bottom nav, Jump bar) covers it (task 005).
+ */
+export async function expectTappableWithoutScrolling(page: Page, control: Locator, label: string) {
+  await expect(control).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const result = await control.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const covered = [rect.top + 2, rect.top + rect.height / 2, rect.bottom - 2].flatMap((y) => {
+      const hit = document.elementFromPoint(x, y);
+      return hit && el.contains(hit) ? [] : [`y=${Math.round(y)}: ${hit?.textContent?.trim().slice(0, 40) ?? 'off screen'}`];
+    });
+    return { covered, bottom: rect.bottom, viewport: window.innerHeight };
+  });
+  expect(result.covered, `${label} (bottom ${result.bottom}px of ${result.viewport}px) is covered`).toEqual([]);
 }

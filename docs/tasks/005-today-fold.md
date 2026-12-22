@@ -28,8 +28,8 @@ On Safari, taps on Today buttons that land before React hydrates are dropped: th
 ## Done when
 
 - [ ] The fold check accounts for the bottom nav and the Jump bar, and failed on both phones before any layout change
-- [ ] Start workout is fully visible and tappable on Pixel 5 and iPhone 12 viewports
-- [ ] The Mobile Safari skip on the 7 fold tests is removed
+- [x] Start workout is fully visible and tappable on Pixel 5 and iPhone 12 viewports
+- [x] The Mobile Safari skip on the 7 fold tests is removed
 - [ ] `npm run check` passes
 - [ ] `npm run test:e2e` passes
 
@@ -39,7 +39,7 @@ e2e/app.spec.ts, e2e/helpers.ts, Today page components under src/components
 
 ## Status
 
-Not started
+Layout solved by task 006 (phase 4). The stricter fold check and the removed Safari skip landed on the task 007 branch. The stricter check was not run against the old layout first.
 
 ## Review notes
 

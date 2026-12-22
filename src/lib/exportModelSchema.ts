@@ -5,6 +5,9 @@ import type { DirtyRow } from './db';
  * (independent of Dexie `SCHEMA_VERSION`).
  *
  * Changelog:
+ * - 31: `day_notes[]` added. New relationship check-ins no longer carry
+ *   `moodState` / `anxietyLevel`, and `connectionRating` is absent when skipped. Payload
+ *   `schemaVersion` is 41.
  * - 29: `recovery_scores[]` records each day's recovery composite. A missing pillar is null,
  *   not a placeholder 60. `compositeScore` and `band` are null when fewer than two of sleep,
  *   readiness, hydration, and nutrition are logged. The dump's payload `schemaVersion`
@@ -12,7 +15,7 @@ import type { DirtyRow } from './db';
  * - 30: `stress_logs[]` (general check-in) adds mood, energy, focus, irritability, schoolLoad, sleepHours, tags; `readiness_logs[]`
  *   adds painSite. All are null when not logged. Payload `schemaVersion` is 40.
  */
-export const EXPORT_SCHEMA_VERSION = 30;
+export const EXPORT_SCHEMA_VERSION = 31;
 import {
   NUTRITION_DAY_TYPES,
   SESSION_LABEL_TYPES,
@@ -461,6 +464,12 @@ function stressFields(): SchemaEntry {
   };
 }
 
+function dayNoteFields(): SchemaEntry {
+  return {
+    fields: { id: 'string', date: 'YYYY-MM-DD', text: 'string', updatedAt: 'ISO timestamp' },
+  };
+}
+
 function stoicCheckinFields(): SchemaEntry {
   return {
     fields: {
@@ -632,6 +641,7 @@ export function buildExportSchemaDocumentation(): Record<string, SchemaEntry> {
     sleep_logs: sleepFields(),
     recovery_scores: recoveryScoreFields(),
     stress_logs: stressFields(),
+    day_notes: dayNoteFields(),
     cbt_thought_records: cbtThoughtRecordFields(),
     stoic_checkins: stoicCheckinFields(),
     mindfulness_logs: mindfulnessFields(),

@@ -74,7 +74,7 @@ Do one phase per PR or commit series. Run `npm run check` after each phase, and 
 
 ### Phase 2 — Data
 
-- Supabase migration `0063_checkin_fields.sql`: add `mood smallint`, `energy smallint`, `focus smallint`, `irritability smallint`, `school_load smallint`, `sleep_hours real`, `tags text[]` to `stress_logs`. Mood, energy, focus and irritability get 1–5 check constraints, school load 0–3; all new columns are nullable. Follow the existing migrations' RLS and timestamp patterns.
+- Supabase migration `20261220183136_checkin_fields.sql`: add `mood smallint`, `energy smallint`, `focus smallint`, `irritability smallint`, `school_load smallint`, `sleep_hours real`, `tags text[]` to `stress_logs`. Mood, energy, focus and irritability get 1–5 check constraints, school load 0–3; all new columns are nullable. Follow the existing migrations' RLS and timestamp patterns.
 - Dexie version 39 (no new index unless a query needs one). Bump `SCHEMA_VERSION` to 39.
 - Update the `StressLog` type, the sync codec and the JSON export.
 - Optional `painSite?: string` on `ReadinessLog`, plus a matching column `pain_site text` on `readiness_logs` in the same migration.
@@ -108,7 +108,7 @@ Do one phase per PR or commit series. Run `npm run check` after each phase, and 
 - [ ] Phase 2: migration, Dexie v39, `SCHEMA_VERSION` 39, sync and export updated, round-trip tests pass
 - [ ] Phase 3: `CheckInSheet` asks only the tiers `questionsNeeded()` returns
 - [ ] Phase 4: Today opens with Check in and Train at the top; the rest is under "More"; nothing removed
-- [ ] Phase 5: e2e passes on Pixel 5 and iPhone 12
+- [x] Phase 5: e2e passes on Pixel 5 and iPhone 12 (done on the task 007 branch)
 - [ ] Old stress rows still show in History and still count in the recovery score
 - [ ] `npm run check` passes
 - [ ] `npm run test:e2e` passes
@@ -122,7 +122,7 @@ Do one phase per PR or commit series. Run `npm run check` after each phase, and 
 
 ## Files likely touched
 
-src/lib/checkinFlow.ts (new), src/lib/recommendMode.ts, src/lib/types.ts, src/lib/db.ts, src/lib/sync.ts, src/lib/syncCodec.ts, export modules under src/lib, supabase/migrations/0063_checkin_fields.sql (new), src/components/CheckInSheet.tsx (new), src/components/ReadinessForm.tsx, src/components/TodayView.tsx, e2e/app.spec.ts, e2e/helpers.ts, tests/
+src/lib/checkinFlow.ts (new), src/lib/recommendMode.ts, src/lib/types.ts, src/lib/db.ts, src/lib/sync.ts, src/lib/syncCodec.ts, export modules under src/lib, supabase/migrations/20261220183136_checkin_fields.sql (new), src/components/CheckInSheet.tsx (new), src/components/ReadinessForm.tsx, src/components/TodayView.tsx, e2e/app.spec.ts, e2e/helpers.ts, tests/
 
 ## Status
 
@@ -130,6 +130,6 @@ Not started
 
 ## Review notes
 
-- Phase 2 deploy order: apply migration `0063_checkin_fields.sql` on Supabase before deploying the build that writes mood/energy/sleep/tags/painSite. Otherwise pushes of new check-in rows fail on missing columns (guess; not tested against live Supabase).
+- Phase 2 deploy order: apply migration `20261220183136_checkin_fields.sql` on Supabase before deploying the build that writes mood/energy/sleep/tags/painSite. Otherwise pushes of new check-in rows fail on missing columns (guess; not tested against live Supabase).
 
 ## Lessons

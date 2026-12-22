@@ -30,6 +30,7 @@ import type {
   SetLog,
   SleepLog,
   StressLog,
+  DayNote,
   SupplementLog,
   CaffeineLog,
   OralHealthLog,
@@ -631,6 +632,10 @@ export function useStressForDate(date: string): StressLog[] | undefined {
     if (matches.length === 0) return undefined;
     return matches.sort((a, b) => a.loggedAt.localeCompare(b.loggedAt));
   }, [date]);
+}
+
+export function useDayNote(date: string): DayNote | undefined {
+  return useLiveQuery(() => getDb().day_notes.where('date').equals(date).first(), [date]);
 }
 
 export function useCbtThoughtRecordsForDate(date: string): CbtThoughtRecord[] | undefined {

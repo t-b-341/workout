@@ -39,6 +39,7 @@ import type {
   PhaseGoal,
   BlockTemplate,
   RelationshipCheckin,
+  DayNote,
   NamedMesocycle,
   Complex,
   QuickLoadout,
@@ -164,6 +165,7 @@ const USER_SCOPED_ID_TABLES: ReadonlySet<RemoteTable> = new Set<RemoteTable>([
   // both shared if two users plan a block on the same anchor.
   'block_templates',
   'phase_goals',
+  'day_notes',
 ]);
 
 /**
@@ -202,6 +204,7 @@ const FLUSH_TABLE_TIER: Record<RemoteTable, number> = {
   complexes: 0,
   quick_loadouts: 0,
   overwhelm_episodes: 0,
+  day_notes: 3,
   pullup_logs: 0,
   phase_goals: 1,
   block_templates: 1,
@@ -279,6 +282,7 @@ const TABLE_TO_LOCAL: Record<SyncPullTable, keyof ReturnType<typeof getDb> & str
   complexes: 'complexes',
   quick_loadouts: 'quick_loadouts',
   overwhelm_episodes: 'overwhelm_episodes',
+  day_notes: 'day_notes',
 };
 
 /**
@@ -318,6 +322,7 @@ const ALL_TABLES: SyncPullTable[] = [
   'complexes',
   'quick_loadouts',
   'overwhelm_episodes',
+  'day_notes',
 ];
 
 const WATERMARK_PREFIX = 'sync:watermark:';
@@ -493,6 +498,9 @@ async function persistRows(table: SyncPullTable, rows: RowPayload[]) {
       return;
     case 'stress_logs':
       await db.stress_logs.bulkPut(rows.map((r) => fromRemote<StressLog>(r)));
+      return;
+    case 'day_notes':
+      await db.day_notes.bulkPut(rows.map((r) => fromRemote<DayNote>(r)));
       return;
     case 'caffeine_logs':
       await db.caffeine_logs.bulkPut(rows.map((r) => fromRemote<CaffeineLog>(r)));
