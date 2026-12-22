@@ -30,7 +30,7 @@ const SESSION_FOCUS_UI: Record<SessionLabelType, string> = {
   abbreviated: 'Short session',
   standard: 'Standard',
   opportunistic: 'Quick / opportunistic',
-  coffee: 'Coffee (single movement)',
+  coffee: 'Quick/Custom',
   top_set: 'Top set',
 };
 

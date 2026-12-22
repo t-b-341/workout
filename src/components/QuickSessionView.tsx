@@ -14,13 +14,17 @@ import {
   deleteQuickLoadout,
   MOVEMENT_FAMILIES,
   newLoadoutId,
+  parseSetScheme,
   QUICK_DEFAULT_LIFT_IDS,
   QUICK_MAX_LIFTS,
+  QUICK_MAX_SETS,
   QUICK_MIN_LIFTS,
   QUICK_PRESETS,
   saveQuickLoadout,
   TIER_DEFAULTS,
+  TIER_NAMES,
 } from '@/lib/quickSession';
+import { useDisabledQuickTiers } from '@/lib/todayPrefs';
 import { useComplexes, complexSummary } from '@/lib/complexes';
 import { liftForSnap, snapWorkingWeight } from '@/lib/progression';
 import { ensureSessionPersisted, getAuthUserId, localUpsert, flushDirty } from '@/lib/sync';
@@ -97,16 +101,14 @@ const FAMILY_LABEL_BY_LIFT: Record<string, string> = {
 };
 
 const TIER_HEADINGS: Record<QuickSessionTier, string> = {
-  coffee: 'Coffee Session',
+  coffee: 'Quick/Custom',
   top_set: 'Top Set',
   full: 'Quick Session',
 };
 
-const TIER_NAMES: Record<QuickSessionTier, string> = {
-  coffee: 'Coffee',
-  top_set: 'Top Set',
-  full: 'Full',
-};
+const QUICK_TIERS: readonly QuickSessionTier[] = ['coffee', 'top_set', 'full'];
+
+const PULLUP_LIFT_ID = 'p1_bw';
 
 const CUSTOM_DEFAULTS: Record<QuickSessionTier, string[]> = {
   coffee: ['ohp'],
@@ -135,11 +137,11 @@ type Props = {
 
 type Step = 'tier' | 'preset' | 'customize';
 
-function shiftSetsOverrideDown(
-  prev: Record<number, number>,
+function shiftSlotsDown<T>(
+  prev: Record<number, T>,
   removedIndex: number,
-): Record<number, number> {
-  const next: Record<number, number> = {};
+): Record<number, T> {
+  const next: Record<number, T> = {};
   for (const [key, val] of Object.entries(prev)) {
     const idx = Number(key);
     if (idx < removedIndex) next[idx] = val;
@@ -148,11 +150,11 @@ function shiftSetsOverrideDown(
   return next;
 }
 
-function shiftSetsOverrideForInsert(
-  prev: Record<number, number>,
+function shiftSlotsForInsert<T>(
+  prev: Record<number, T>,
   insertIndex: number,
-): Record<number, number> {
-  const next: Record<number, number> = {};
+): Record<number, T> {
+  const next: Record<number, T> = {};
   for (const [key, val] of Object.entries(prev)) {
     const idx = Number(key);
     if (idx < insertIndex) next[idx] = val;
@@ -206,7 +208,11 @@ export function QuickSessionView({ onBack }: Props) {
 
   const [step, setStep] = useState<Step>('tier');
   const [selectedTier, setSelectedTier] = useState<QuickSessionTier | null>(null);
-  const savedLoadouts = useQuickLoadouts(selectedTier ?? undefined);
+  const disabledTiers = useDisabledQuickTiers();
+  const enabledTiers = QUICK_TIERS.filter((t) => !disabledTiers?.includes(t));
+  // With one length left there is nothing to pick, so open straight to its presets.
+  const onlyTier = enabledTiers.length === 1 ? enabledTiers[0] : null;
+  const savedLoadouts = useQuickLoadouts(onlyTier ?? selectedTier ?? undefined);
 
   const [liftIds, setLiftIds] = useState<string[]>([]);
   const [activeComplex, setActiveComplex] = useState<Complex | null>(null);
@@ -226,6 +232,8 @@ export function QuickSessionView({ onBack }: Props) {
     durationMs: number | null;
   } | null>(null);
   const [setsOverride, setSetsOverride] = useState<Record<number, number>>({});
+  /** What was typed in each movement's "315x8x2" box. */
+  const [schemeText, setSchemeText] = useState<Record<number, string>>({});
   const [extraSets, setExtraSets] = useState<Record<string, number>>({});
 
   const prescriptionFallback = useMemo(() => {
@@ -253,15 +261,20 @@ export function QuickSessionView({ onBack }: Props) {
   const liftById = useMemo(() => new Map((lifts ?? []).map((l) => [l.id, l])), [lifts]);
 
   const displayPrescriptions = useMemo(() => {
-    return syntheticPrescriptions.map((p, i) => ({
-      ...p,
-      sets: activeComplex ? p.sets : (setsOverride[i] ?? p.sets),
-      weight: snapWorkingWeight(
-        activeComplex ? complexWeight : p.weight,
-        liftForSnap(p.liftId),
-      ),
-    }));
-  }, [syntheticPrescriptions, setsOverride, activeComplex, complexWeight]);
+    return syntheticPrescriptions.map((p, i) => {
+      const scheme = activeComplex ? null : parseSetScheme(schemeText[i] ?? '');
+      return {
+        ...p,
+        ...(scheme ? { repMin: scheme.reps, repMax: scheme.reps, notes: 'Quick session' } : {}),
+        // Typing a scheme writes its set count to setsOverride, so − / + can still adjust it.
+        sets: activeComplex ? p.sets : (setsOverride[i] ?? p.sets),
+        weight: snapWorkingWeight(
+          activeComplex ? complexWeight : (scheme?.weight ?? p.weight),
+          liftForSnap(p.liftId),
+        ),
+      };
+    });
+  }, [syntheticPrescriptions, setsOverride, schemeText, activeComplex, complexWeight]);
 
   const variantOptions = useMemo(() => {
     if (variantIndex == null) return [];
@@ -284,11 +297,18 @@ export function QuickSessionView({ onBack }: Props) {
     return out;
   }, [liftById]);
 
+  function changeScheme(index: number, text: string) {
+    setSchemeText((prev) => ({ ...prev, [index]: text }));
+    const scheme = parseSetScheme(text);
+    if (scheme) setSetsOverride((prev) => ({ ...prev, [index]: scheme.sets }));
+  }
+
   function resetCustomizeState(nextLiftIds: string[]) {
     setLiftIds(nextLiftIds);
     setActiveComplex(null);
     setComplexWeight(0);
     setSetsOverride({});
+    setSchemeText({});
     setExtraSets({});
     setVariantIndex(null);
     setAddingSlot(false);
@@ -303,6 +323,7 @@ export function QuickSessionView({ onBack }: Props) {
       : undefined;
     setLiftIds([]);
     setSetsOverride({});
+    setSchemeText({});
     setExtraSets({});
     setVariantIndex(null);
     setAddingSlot(false);
@@ -322,10 +343,11 @@ export function QuickSessionView({ onBack }: Props) {
 
   function selectLoadout(loadout: QuickLoadout) {
     resetCustomizeState([...loadout.liftIds]);
+    setSelectedTier(loadout.tier);
     setStep('customize');
   }
 
-  if (!lifts || !allSets || !allSessions || allPrescriptions === undefined) {
+  if (!lifts || !allSets || !allSessions || allPrescriptions === undefined || !disabledTiers) {
     return <div className="p-6 text-zinc-500">Loading…</div>;
   }
 
@@ -450,7 +472,7 @@ export function QuickSessionView({ onBack }: Props) {
           {displayPrescriptions.map((p, i) => {
             const lift = liftById.get(p.liftId);
             if (!lift) return null;
-            const extra = extraSets[activeComplex ? p.id : p.liftId] ?? 0;
+            const extra = extraSets[p.id] ?? 0;
             return (
               <QuickLiftBlock
                 key={`quick-active-${i}`}
@@ -461,7 +483,7 @@ export function QuickSessionView({ onBack }: Props) {
                 onAddSet={() =>
                   setExtraSets((prev) => ({
                     ...prev,
-                    [activeComplex ? p.id : p.liftId]: (prev[activeComplex ? p.id : p.liftId] ?? 0) + 1,
+                    [p.id]: (prev[p.id] ?? 0) + 1,
                   }))
                 }
               />
@@ -484,11 +506,11 @@ export function QuickSessionView({ onBack }: Props) {
   }
 
   // ----- Screen 1: tier picker -----
-  if (step === 'tier') {
+  if (step === 'tier' && !onlyTier) {
     const tiles: { tier: QuickSessionTier; title: string; desc: string }[] = [
-      { tier: 'coffee', title: 'Coffee', desc: '1 movement · singles or doubles · fastest setup' },
-      { tier: 'top_set', title: 'Top Set', desc: '2–3 movements · work up to something heavy' },
-      { tier: 'full', title: 'Full', desc: 'Up to 8 movements · off-program · no progression' },
+      { tier: 'coffee', title: TIER_NAMES.coffee, desc: 'Pick your lifts · type 315x8x2 to set them up' },
+      { tier: 'top_set', title: TIER_NAMES.top_set, desc: '2–3 movements · work up to something heavy' },
+      { tier: 'full', title: TIER_NAMES.full, desc: 'Up to 8 movements · off-program · no progression' },
     ];
     return (
       <PageShell className="p-4 space-y-4">
@@ -504,7 +526,7 @@ export function QuickSessionView({ onBack }: Props) {
           <p className="text-sm text-zinc-500 mt-1">Pick a style to get going.</p>
         </div>
         <div className="space-y-3">
-          {tiles.map((t) => (
+          {tiles.filter((t) => enabledTiers.includes(t.tier)).map((t) => (
             <button
               key={t.tier}
               type="button"
@@ -520,10 +542,9 @@ export function QuickSessionView({ onBack }: Props) {
     );
   }
 
-  const tier = selectedTier ?? 'full';
-
   // ----- Screen 2: preset + saved loadout picker -----
-  if (step === 'preset') {
+  if (step !== 'customize') {
+    const tier = onlyTier ?? selectedTier ?? 'full';
     const presets = QUICK_PRESETS.filter((p) => p.tier === tier);
     const saved = savedLoadouts ?? [];
     const liftNames = (ids: string[]) =>
@@ -533,6 +554,10 @@ export function QuickSessionView({ onBack }: Props) {
         <button
           type="button"
           onClick={() => {
+            if (onlyTier) {
+              onBack();
+              return;
+            }
             setStep('tier');
             setSelectedTier(null);
             setConfirmDeleteLoadoutId(null);
@@ -555,6 +580,7 @@ export function QuickSessionView({ onBack }: Props) {
                   type="button"
                   onClick={() => {
                     resetCustomizeState([...preset.liftIds]);
+                    setSelectedTier(tier);
                     setStep('customize');
                   }}
                   className="w-full text-left rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 hover:border-zinc-600 transition-colors"
@@ -646,6 +672,7 @@ export function QuickSessionView({ onBack }: Props) {
           type="button"
           onClick={() => {
             resetCustomizeState([...CUSTOM_DEFAULTS[tier]]);
+            setSelectedTier(tier);
             setStep('customize');
           }}
           className="w-full h-11 rounded-2xl border border-dashed border-zinc-700 text-sm text-zinc-400 hover:text-zinc-200 hover:border-zinc-500 transition-colors"
@@ -657,6 +684,7 @@ export function QuickSessionView({ onBack }: Props) {
   }
 
   // ----- Screen 3: customize (pre-start) -----
+  const tier = selectedTier ?? 'full';
   const tierDefaults = TIER_DEFAULTS[tier];
   const complexSnapLift = activeComplex?.elements[0]?.liftId;
   const complexSnappedWeight = complexSnapLift
@@ -748,6 +776,7 @@ export function QuickSessionView({ onBack }: Props) {
           if (!lift) return null;
           const snapped = snapWorkingWeight(p.weight, liftForSnap(p.liftId));
           const slotSets = p.sets;
+          const typed = schemeText[i] ?? '';
           return (
             <div
               key={`quick-prestart-${i}`}
@@ -757,7 +786,7 @@ export function QuickSessionView({ onBack }: Props) {
                 <div>
                   <div className="font-medium text-zinc-100">{lift.name}</div>
                   <div className="text-sm text-zinc-500 mt-0.5">
-                    {slotSets}×{p.repMin}–{p.repMax} @ {snapped}
+                    {slotSets}×{p.repMin === p.repMax ? p.repMax : `${p.repMin}–${p.repMax}`} @ {snapped}
                     {lift.loadUnit === 'lb' ? ' lb' : ''}
                   </div>
                 </div>
@@ -776,22 +805,37 @@ export function QuickSessionView({ onBack }: Props) {
                   >
                     −
                   </button>
-                  <span className="font-mono text-sm text-zinc-200 w-4 text-center">{slotSets}</span>
+                  <span className="font-mono text-sm text-zinc-200 w-5 text-center">{slotSets}</span>
                   <button
                     type="button"
                     onClick={() =>
                       setSetsOverride((prev) => ({
                         ...prev,
-                        [i]: Math.min(5, (prev[i] ?? p.sets) + 1),
+                        [i]: Math.min(QUICK_MAX_SETS, (prev[i] ?? p.sets) + 1),
                       }))
                     }
-                    disabled={slotSets >= 5}
+                    disabled={slotSets >= QUICK_MAX_SETS}
                     aria-label="More sets"
                     className="h-8 w-8 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-300 text-base flex items-center justify-center disabled:opacity-30"
                   >
                     +
                   </button>
                 </div>
+              </div>
+              <div className="space-y-1">
+                <input
+                  type="text"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  value={typed}
+                  onChange={(e) => changeScheme(i, e.target.value)}
+                  placeholder="315x8x2"
+                  aria-label={`${lift.name}: weight x sets x reps`}
+                  className="w-full h-11 rounded-lg bg-zinc-950 border border-zinc-800 px-3 text-base font-mono text-zinc-100 placeholder:text-zinc-600"
+                />
+                {typed.trim() !== '' && !parseSetScheme(typed) && (
+                  <p className="text-xs text-amber-400">Type it like 315x8x2: weight, sets (up to {QUICK_MAX_SETS}), reps.</p>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -810,7 +854,8 @@ export function QuickSessionView({ onBack }: Props) {
                         next.splice(i + 1, 0, prev[i]);
                         return next;
                       });
-                      setSetsOverride((prev) => shiftSetsOverrideForInsert(prev, i + 1));
+                      setSetsOverride((prev) => shiftSlotsForInsert(prev, i + 1));
+                      setSchemeText((prev) => shiftSlotsForInsert(prev, i + 1));
                     }}
                     aria-label={`Duplicate ${lift.name}`}
                     className="shrink-0 h-9 px-3 rounded-lg bg-zinc-800 border border-zinc-700 text-sm text-zinc-300"
@@ -822,7 +867,8 @@ export function QuickSessionView({ onBack }: Props) {
                   type="button"
                   onClick={() => {
                     setLiftIds((prev) => prev.filter((_, idx) => idx !== i));
-                    setSetsOverride((prev) => shiftSetsOverrideDown(prev, i));
+                    setSetsOverride((prev) => shiftSlotsDown(prev, i));
+                    setSchemeText((prev) => shiftSlotsDown(prev, i));
                     setVariantIndex((vi) => {
                       if (vi === null) return null;
                       if (vi === i) return null;
@@ -850,6 +896,15 @@ export function QuickSessionView({ onBack }: Props) {
         >
           <span className="text-lg leading-none">+</span>
           Add movement
+        </button>
+      )}
+      {tier === 'coffee' && liftIds.length < QUICK_MAX_LIFTS && !liftIds.some((id) => id.startsWith('p1_')) && (
+        <button
+          type="button"
+          onClick={() => setLiftIds((prev) => [...prev, PULLUP_LIFT_ID])}
+          className="w-full h-11 rounded-2xl border border-dashed border-zinc-700 text-sm text-zinc-400 hover:text-zinc-200 hover:border-zinc-500 transition-colors"
+        >
+          + Pull-ups
         </button>
       )}
 
@@ -929,6 +984,11 @@ export function QuickSessionView({ onBack }: Props) {
                       return next;
                     });
                     setSetsOverride((prev) => {
+                      const next = { ...prev };
+                      delete next[variantIndex];
+                      return next;
+                    });
+                    setSchemeText((prev) => {
                       const next = { ...prev };
                       delete next[variantIndex];
                       return next;

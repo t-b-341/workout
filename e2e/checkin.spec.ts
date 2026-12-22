@@ -1,0 +1,114 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  collectPageErrors,
+  countDexieRows,
+  expectNoHorizontalOverflow,
+  expectReadinessDone,
+  expectReadinessNeeded,
+  installFixedClock,
+  signIn,
+  trainButton,
+} from './helpers';
+
+const CORE = ['Mood', 'Energy', 'Focus', 'Irritability', 'Stress'] as const;
+
+const sheet = (page: Page) => page.getByTestId('checkin-sheet');
+
+/** Open a sheet, retrying taps that land before React hydrates (see skipReadiness). */
+async function openSheet(page: Page, which: 'Check in' | 'Train') {
+  const button = which === 'Train' ? trainButton(page) : page.getByRole('button', { name: 'Check in', exact: true });
+  await expect(async () => {
+    if (!(await sheet(page).isVisible())) await button.click({ timeout: 2_000 });
+    await expect(sheet(page).getByRole('heading', { name: which })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
+/** Tap `value` on the 1–5 row called `label`. */
+async function rate(page: Page, label: string, value: number) {
+  const row = sheet(page).getByText(label, { exact: true }).locator('xpath=../..');
+  await row.getByRole('button', { name: String(value), exact: true }).click();
+}
+
+async function answerCore(page: Page, answers: Partial<Record<(typeof CORE)[number], number>> = {}) {
+  for (const label of CORE) await rate(page, label, answers[label] ?? 3);
+}
+
+const section = (page: Page, name: string) => sheet(page).getByRole('region', { name, exact: true });
+
+const stored = (page: Page, table: string) =>
+  page.evaluate((t) => JSON.parse(localStorage.getItem(`e2e:db:${t}`) ?? '[]') as Record<string, unknown>[], table);
+
+test.describe('check in and train', () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  test.beforeEach(async ({ context, page }) => {
+    await installFixedClock(page);
+    await signIn(context);
+    await page.goto('/');
+  });
+
+  test('a check-in saves and updates the status line', async ({ page }) => {
+    const errors = collectPageErrors(page);
+    await expect(page.getByTestId('checkin-status')).toContainText('No check-in yet today');
+    await openSheet(page, 'Check in');
+    await expect(section(page, 'Training')).toHaveCount(0);
+    const save = sheet(page).getByRole('button', { name: 'Save', exact: true });
+    await answerCore(page, { Energy: 4 });
+    await expect(save).toBeDisabled();
+    await sheet(page).getByRole('button', { name: 'Light', exact: true }).click();
+    await expectNoHorizontalOverflow(page);
+    await save.click();
+
+    await expect(sheet(page)).toBeHidden();
+    await expect(page.getByTestId('checkin-status')).toContainText('Last check-in 10:00am · mood 3 · energy 4');
+    await expect.poll(async () => (await stored(page, 'stress_logs')).length).toBe(1);
+    expect((await stored(page, 'stress_logs'))[0]).toMatchObject({ mood: 3, energy: 4, rating: 3, school_load: 1, sleep_hours: 7.5 });
+    expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
+  });
+
+  test('Train after a fresh check-in asks only the training questions', async ({ page }) => {
+    await openSheet(page, 'Check in');
+    await answerCore(page);
+    await sheet(page).getByRole('button', { name: 'None', exact: true }).click();
+    await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(sheet(page)).toBeHidden();
+
+    await openSheet(page, 'Train');
+    await expect(section(page, 'Training')).toBeVisible();
+    for (const name of ['Core', 'School load', 'Sleep', 'Optional']) await expect(section(page, name)).toHaveCount(0);
+  });
+
+  test('Train without a check-in asks everything, then the session starts', async ({ page }) => {
+    const errors = collectPageErrors(page);
+    await expectReadinessNeeded(page, 'U1');
+    await openSheet(page, 'Train');
+    for (const name of ['Core', 'School load', 'Sleep', 'Training']) await expect(section(page, name)).toBeVisible();
+    await answerCore(page);
+    await section(page, 'School load').getByRole('button', { name: 'None', exact: true }).click();
+    await rate(page, 'Soreness', 1);
+    await rate(page, 'Want to train', 5);
+    await section(page, 'Training').getByRole('button', { name: 'No', exact: true }).click();
+    await sheet(page).getByRole('button', { name: 'See recommendation' }).click();
+    await sheet(page).getByRole('button', { name: 'Accept · Standard' }).click();
+
+    await expect(sheet(page)).toBeHidden();
+    await expectReadinessDone(page, 'U1');
+    expect(await countDexieRows(page, 'stress_logs')).toBe(1);
+    expect(await countDexieRows(page, 'readiness_logs')).toBe(1);
+    await page.getByRole('button', { name: 'Start workout' }).click();
+    await expect(page.getByText('How recovered do you feel right now?')).toBeVisible();
+    expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
+  });
+
+  test('low mood offers support that closes in one tap', async ({ page }) => {
+    await openSheet(page, 'Check in');
+    await answerCore(page, { Mood: 2 });
+    await sheet(page).getByRole('button', { name: 'None', exact: true }).click();
+    await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(sheet(page).getByRole('button', { name: 'Thought record' })).toBeVisible();
+    await expect(sheet(page).getByRole('button', { name: 'Overwhelm protocol' })).toBeVisible();
+    await sheet(page).getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(sheet(page)).toBeHidden();
+    await expect(page.getByTestId('checkin-status')).toContainText('mood 2');
+  });
+});

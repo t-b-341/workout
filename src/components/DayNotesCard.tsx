@@ -1,13 +1,9 @@
 'use client';
 
-import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
-import {
-  dayNotesMetaKey,
-  normalizeDayNotesValue,
-  saveDayNotes,
-} from '@/lib/dayNotes';
-import { getDb } from '@/lib/db';
+import { saveDayNotes } from '@/lib/dayNotes';
+import { useDayNote } from '@/lib/hooks';
+import { flushDirty } from '@/lib/sync';
 
 type Props = { date: string };
 
@@ -26,7 +22,7 @@ function DayNotesEditor({ date, stored }: { date: string; stored: string }) {
 
   const onBlur = () => {
     setFocused(false);
-    void saveDayNotes(date, draft);
+    void saveDayNotes(date, draft).then(flushDirty).catch(() => {});
   };
 
   return (
@@ -48,23 +44,18 @@ function DayNotesEditor({ date, stored }: { date: string; stored: string }) {
 
 /**
  * Free-text “how today feels” for **this calendar day** (not per session template).
- * Stored in Dexie `meta` for future analysis (e.g. craving a lift vs low motivation).
+ * Synced as `day_notes` and included in the full export.
  */
 export function DayNotesCard({ date }: Props) {
-  const metaKey = dayNotesMetaKey(date);
-  const metaRow = useLiveQuery(
-    () => getDb().meta.where('key').equals(metaKey).first(),
-    [metaKey],
-  );
-  const stored = normalizeDayNotesValue(metaRow?.value).text;
+  const stored = useDayNote(date)?.text ?? '';
 
   return (
     <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 space-y-2">
       <div>
         <div className="text-sm font-medium">Day&apos;s notes</div>
         <p className="text-xs text-zinc-500 mt-1">
-          Mood, energy, what you&apos;re craving (e.g. &quot;want to deadlift&quot;), or &quot;not feeling it&quot; —
-          for you now; future versions can use this alongside check-in signals (not analyzed in-app yet).
+          Energy, what you&apos;re craving (e.g. &quot;want to deadlift&quot;), or &quot;not feeling it&quot;. Included in
+          your export. Rate your mood with Check in.
         </p>
       </div>
       <DayNotesEditor key={date} date={date} stored={stored} />

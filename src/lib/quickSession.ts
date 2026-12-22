@@ -12,6 +12,25 @@ import type {
 
 export const QUICK_MIN_LIFTS = 1;
 export const QUICK_MAX_LIFTS = 8;
+export const QUICK_MAX_SETS = 20;
+
+/** Names shown in the app. `coffee` stays the stored value so past sessions and saved loadouts keep working. */
+export const TIER_NAMES: Record<QuickSessionTier, string> = {
+  coffee: 'Quick/Custom',
+  top_set: 'Top Set',
+  full: 'Full',
+};
+
+export type SetScheme = { weight: number; sets: number; reps: number };
+
+/** Parse weight x sets x reps, e.g. "315x8x2" = 8 sets of 2 at 315. Null when it isn't one. */
+export function parseSetScheme(text: string): SetScheme | null {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+)\s*[x×*]\s*(\d+)\s*$/i.exec(text);
+  if (!m) return null;
+  const [weight, sets, reps] = m.slice(1).map(Number);
+  if (weight > 2000 || sets < 1 || sets > QUICK_MAX_SETS || reps < 1 || reps > 100) return null;
+  return { weight, sets, reps };
+}
 
 // Retained for backwards compatibility; `full` tier defaults mirror these.
 const QUICK_SETS = 1;
@@ -45,14 +64,18 @@ export function buildQuickPrescriptions(
   tier: QuickSessionTier = 'full',
 ): Prescription[] {
   const defaults = TIER_DEFAULTS[tier];
+  const seen = new Map<string, number>();
   return liftIds.map((liftId, i) => {
+    const nth = (seen.get(liftId) ?? 0) + 1;
+    seen.set(liftId, nth);
     const recent = mostRecentWorkingWeight(liftId, allSets, allSessions);
     const weight = recent ?? prescriptionFallback.get(liftId) ?? 0;
     const olympic = OLYMPIC_LIFT_IDS.has(liftId);
     const repMin = olympic ? 1 : defaults.repMin;
     const repMax = olympic ? 3 : defaults.repMax;
     return {
-      id: `quick-${liftId}`,
+      // Logged sets are matched by this id, so a repeated lift needs its own.
+      id: nth === 1 ? `quick-${liftId}` : `quick-${liftId}-${nth}`,
       templateId: 'QUICK',
       liftId,
       order: i,
@@ -90,13 +113,14 @@ export type QuickPreset = {
 };
 
 export const QUICK_PRESETS: QuickPreset[] = [
-  // Coffee presets — single movement, fast setup
+  // Quick/Custom presets — single movement, fast setup
   { label: 'OHP', tier: 'coffee', liftIds: ['ohp'] },
   { label: 'Bench', tier: 'coffee', liftIds: ['bp'] },
   { label: 'Push Press', tier: 'coffee', liftIds: ['pp'] },
   { label: 'Squat', tier: 'coffee', liftIds: ['back_squat'] },
   { label: 'Deadlift', tier: 'coffee', liftIds: ['dl'] },
   { label: 'Row', tier: 'coffee', liftIds: ['bbr'] },
+  { label: 'Pull-ups', tier: 'coffee', liftIds: ['p1_bw'] },
   // Top Set presets — 2-3 movements
   { label: 'Upper — Press + Row', tier: 'top_set', liftIds: ['bp', 'bbr'] },
   { label: 'Upper — OHP + Row', tier: 'top_set', liftIds: ['ohp', 'bbr'] },

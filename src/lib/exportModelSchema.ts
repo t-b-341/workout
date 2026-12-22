@@ -5,12 +5,17 @@ import type { DirtyRow } from './db';
  * (independent of Dexie `SCHEMA_VERSION`).
  *
  * Changelog:
+ * - 31: `day_notes[]` added. New relationship check-ins no longer carry
+ *   `moodState` / `anxietyLevel`, and `connectionRating` is absent when skipped. Payload
+ *   `schemaVersion` is 41.
  * - 29: `recovery_scores[]` records each day's recovery composite. A missing pillar is null,
  *   not a placeholder 60. `compositeScore` and `band` are null when fewer than two of sleep,
  *   readiness, hydration, and nutrition are logged. The dump's payload `schemaVersion`
  *   (`FULL_LOCAL_EXPORT_SCHEMA_VERSION` in `exportLocalDump.ts`) is 39 for this shape.
+ * - 30: `stress_logs[]` (general check-in) adds mood, energy, focus, irritability, schoolLoad, sleepHours, tags; `readiness_logs[]`
+ *   adds painSite. All are null when not logged. Payload `schemaVersion` is 40.
  */
-export const EXPORT_SCHEMA_VERSION = 29;
+export const EXPORT_SCHEMA_VERSION = 31;
 import {
   NUTRITION_DAY_TYPES,
   SESSION_LABEL_TYPES,
@@ -369,6 +374,7 @@ function readinessFields(): SchemaEntry {
       bodyweight: 'number | undefined',
       mindfulnessMinutes: 'number | undefined (legacy)',
       createdAt: 'ISO timestamp',
+      painSite: 'injury site key | null (pain reported before session)',
     },
   };
 }
@@ -444,10 +450,23 @@ function stressFields(): SchemaEntry {
       id: 'string',
       date: 'YYYY-MM-DD',
       loggedAt: 'ISO timestamp',
-      rating: '1–5',
+      rating: '1–5 (stress: 1 = calm, 5 = very stressed)',
       comment: 'string | undefined',
       kidsDay: 'boolean | undefined',
+      mood: '1–5 | null (1 = low, 5 = great)',
+      energy: '1–5 | null (1 = drained, 5 = charged)',
+      focus: '1–5 | null (1 = scattered, 5 = locked in)',
+      irritability: '1–5 | null (1 = not at all, 5 = very)',
+      schoolLoad: '0–3 | null (0 = none, 3 = heavy)',
+      sleepHours: 'number | null',
+      tags: 'string[] | null',
     },
+  };
+}
+
+function dayNoteFields(): SchemaEntry {
+  return {
+    fields: { id: 'string', date: 'YYYY-MM-DD', text: 'string', updatedAt: 'ISO timestamp' },
   };
 }
 
@@ -622,6 +641,7 @@ export function buildExportSchemaDocumentation(): Record<string, SchemaEntry> {
     sleep_logs: sleepFields(),
     recovery_scores: recoveryScoreFields(),
     stress_logs: stressFields(),
+    day_notes: dayNoteFields(),
     cbt_thought_records: cbtThoughtRecordFields(),
     stoic_checkins: stoicCheckinFields(),
     mindfulness_logs: mindfulnessFields(),

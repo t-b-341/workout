@@ -59,6 +59,7 @@ import { HydrationLogEditSheet } from './HydrationLogEditSheet';
 import { BodyweightLogEditSheet } from './BodyweightLogEditSheet';
 import { BodyMeasurementLogEditSheet } from './BodyMeasurementLogEditSheet';
 import { PageShell } from './PageShell';
+import { PullupTracker } from './PullupTracker';
 import { LIFTS, MUSCLE_GROUPS, PATTERNS, sortTemplatesProgramOrder } from '@/lib/seed';
 import { applyOpeningPrBaseline, OPENING_PR_BASELINE_META_KEY } from '@/lib/openingPrBaseline';
 import { defaultWellnessTargets, useWellnessTargets, type WellnessTargets } from '@/lib/wellnessTargets';
@@ -74,6 +75,7 @@ import {
   type ValueSource,
 } from '@/lib/strengthBalance';
 
+import { buildWeeklyMood } from '@/lib/mood';
 import type {
   BodyMeasurementLog,
   BodyweightLog,
@@ -268,17 +270,20 @@ export function HistoryView() {
         />
       )}
       {tab === 'weeks' && (
-        <WeeksList
-          sessions={sessions}
-          sets={allSets}
-          cardio={cardio}
-          lifts={lifts}
-          readiness={readiness}
-          stress={stress}
-          mindfulness={mindfulness}
-          bodyweights={bodyweights}
-          wellnessTargets={wkTargets}
-        />
+        <>
+          <PullupTracker />
+          <WeeksList
+            sessions={sessions}
+            sets={allSets}
+            cardio={cardio}
+            lifts={lifts}
+            readiness={readiness}
+            stress={stress}
+            mindfulness={mindfulness}
+            bodyweights={bodyweights}
+            wellnessTargets={wkTargets}
+          />
+        </>
       )}
       {tab === 'prs' && <PRsList sessions={sessions} sets={allSets} lifts={lifts} />}
       {tab === 'muscle' && (
@@ -803,7 +808,10 @@ function WeeksList({
     [rollingEndDate, sessions, sets, lifts, bodyweights, readiness],
   );
   const pagedWeeks = usePagedList(weeks, 8);
-  if (weeks.length === 0) return <div className="text-zinc-500 text-sm">No data yet.</div>;
+  const moodTrend = buildWeeklyMood(stress).slice(0, 12).reverse();
+  if (weeks.length === 0 && moodTrend.length === 0) {
+    return <div className="text-zinc-500 text-sm">No data yet.</div>;
+  }
 
   // Most recent 12, chronological for the trend card.
   const trend = readinessWeeks.slice(0, 12).reverse();
@@ -839,6 +847,21 @@ function WeeksList({
             unit="/5"
             values={trend.map((w) => +w.avgMotivation.toFixed(1))}
             color="#34d399"
+            higherIsBetter
+          />
+        </div>
+      )}
+      {moodTrend.length > 0 && (
+        <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 space-y-3">
+          <div>
+            <div className="font-medium">Mood trend</div>
+            <div className="text-xs text-zinc-500">Weekly average of each day&apos;s check-in mood.</div>
+          </div>
+          <ReadinessTrendRow
+            label="Mood"
+            unit="/5"
+            values={moodTrend.map((w) => +w.avgMood.toFixed(1))}
+            color="#38bdf8"
             higherIsBetter
           />
         </div>

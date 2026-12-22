@@ -128,13 +128,8 @@ export function LiftCard({
   const [jumpNonce, setJumpNonce] = useState(0);
   const scrolledJump = useRef(0);
 
-  const isQuickSession = prescription.id.startsWith('quick-');
   const liftSets = (sets ?? []).filter(
-    (s) =>
-      s.sessionLogId === session.id
-      && (isQuickSession
-        ? s.liftId === prescription.liftId
-        : s.prescriptionId === prescription.id),
+    (s) => s.sessionLogId === session.id && s.prescriptionId === prescription.id,
   );
   const setCount = effectiveSets ?? prescription.sets;
   const indexes = Array.from({ length: setCount }, (_, i) => i);

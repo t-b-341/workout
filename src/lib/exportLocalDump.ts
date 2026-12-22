@@ -18,6 +18,12 @@ import { defaultNutritionDayType, resolveNutritionTargetsForDate } from './nutri
 import { loadExportProgramTargetsForSummary } from './programExportTargets';
 import { buildRecoveryScoreSeries } from './recovery';
 import { loadRecoveryPrefs } from './recoveryPrefs';
+import {
+  buildRelationshipWeeklySummaries,
+  exportRelationshipCheckins,
+  type ExportedRelationshipCheckin,
+  type RelationshipWeeklySummary,
+} from './relationshipSummary';
 import type {
   BodyMeasurementLog,
   BodyReadinessLog,
@@ -54,6 +60,7 @@ import type {
   PullupLog,
   TrainingChecklistItem,
   OverwhelmEpisode,
+  DayNote,
 } from './types';
 import {
   SESSION_LABEL_TYPES,
@@ -69,7 +76,7 @@ import { todayIso } from './time';
  * Export payload schema — bump when top-level export shape changes.
  * 39: `recovery_scores[]` — missing pillar and composite scores are null, not a placeholder 60.
  */
-const FULL_LOCAL_EXPORT_SCHEMA_VERSION = 39;
+const FULL_LOCAL_EXPORT_SCHEMA_VERSION = 41;
 
 const MEANINGFUL_META_PREFIXES = [
   'workout:supplements:v1:',
@@ -98,6 +105,41 @@ export type ExportedBodyMeasurementLog = Omit<BodyMeasurementLog, 'bicep' | 'thi
   bicep: number | null;
   thigh: number | null;
 };
+
+/** Check-in row in the export: task 006 fields always present, null when not logged. */
+export type ExportedStressLog = Omit<
+  StressLog,
+  'mood' | 'energy' | 'focus' | 'irritability' | 'schoolLoad' | 'sleepHours' | 'tags'
+> & {
+  mood: StressLog['mood'] | null;
+  energy: StressLog['energy'] | null;
+  focus: StressLog['focus'] | null;
+  irritability: StressLog['irritability'] | null;
+  schoolLoad: StressLog['schoolLoad'] | null;
+  sleepHours: number | null;
+  tags: string[] | null;
+};
+
+export type ExportedReadinessLog = Omit<ReadinessLog, 'painSite'> & {
+  painSite: string | null;
+};
+
+export function toExportedStressLog(s: StressLog): ExportedStressLog {
+  return {
+    ...s,
+    mood: s.mood ?? null,
+    energy: s.energy ?? null,
+    focus: s.focus ?? null,
+    irritability: s.irritability ?? null,
+    schoolLoad: s.schoolLoad ?? null,
+    sleepHours: s.sleepHours ?? null,
+    tags: s.tags ?? null,
+  };
+}
+
+export function toExportedReadinessLog(r: ReadinessLog): ExportedReadinessLog {
+  return { ...r, painSite: r.painSite ?? null };
+}
 
 export type ExportedStrengthRatio = {
   id: string;
@@ -158,24 +200,6 @@ type StressDailySummary = {
   highStress: boolean;
 };
 
-type RelationshipWeeklySummary = {
-  weekStart: string;
-  weekEnd: string;
-  daysLogged: number;
-  avgConnectionRating: number | null;
-  avgMoodAdjustedConnection: number | null;
-  horsemenCount: number;
-  repairRate: number | null;
-  posNegRatio: number | null;
-  lowMoodDays: number;
-  highAnxietyDays: number;
-};
-
-export type ExportedRelationshipCheckin = RelationshipCheckin & {
-  moodContextFlag: boolean;
-  moodContextNote: 'low-mood-day' | 'high-anxiety-day' | null;
-};
-
 export type ExportedNutritionLog = NutritionLog & {
   dayType: NutritionDayType;
   mealOccasions: number;
@@ -207,14 +231,6 @@ export type ExportedPhaseGoal = PhaseGoal & {
   avgActualCaloriesTraining: number | null;
   calorieAdherencePct: number | null;
 };
-
-function getMondayOfWeek(date: string): string {
-  const d = new Date(`${date}T00:00:00`);
-  const day = d.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diff);
-  return d.toISOString().slice(0, 10);
-}
 
 function mapPrescriptionsForMesoAnalysis(prescriptions: Prescription[]) {
   return prescriptions.map((p: Prescription) => ({
@@ -349,13 +365,13 @@ export type FullLocalExport = {
   cardio_logs: ExportedCardioLog[];
   bodyweight_logs: BodyweightLog[];
   body_measurement_logs: ExportedBodyMeasurementLog[];
-  readiness_logs: ReadinessLog[];
+  readiness_logs: ExportedReadinessLog[];
   nutrition_logs: ExportedNutritionLog[];
   hydration_logs: HydrationLog[];
   sleep_logs: SleepLog[];
   /** Per-day recovery scores. Missing pillars and an under-determined composite are null. */
   recovery_scores: RecoveryScore[];
-  stress_logs: StressLog[];
+  stress_logs: ExportedStressLog[];
   stress_daily_summaries: StressDailySummary[];
   cbt_thought_records: CbtThoughtRecord[];
   stoic_checkins: StoicCheckin[];
@@ -387,6 +403,7 @@ export type FullLocalExport = {
   relationship_weekly_summaries: RelationshipWeeklySummary[];
   named_mesocycles: NamedMesocycle[];
   overwhelm_episodes: OverwhelmEpisode[];
+  day_notes: DayNote[];
   meta: { key: string; value: unknown }[];
 };
 
@@ -527,6 +544,7 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
     named_mesocycles,
     overwhelm_episodes,
     pullup_logs,
+    day_notes,
     meta,
   ] = await Promise.all([
     db.lifts.toArray(),
@@ -553,6 +571,7 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
     db.named_mesocycles.orderBy('startDate').toArray(),
     db.overwhelm_episodes.orderBy('startedAt').toArray(),
     db.pullup_logs.orderBy('loggedAt').toArray(),
+    db.day_notes.orderBy('date').toArray(),
     db.meta.toArray(),
   ]) as [
     Lift[],
@@ -579,6 +598,7 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
     NamedMesocycle[],
     OverwhelmEpisode[],
     PullupLog[],
+    DayNote[],
     { key: string; value: unknown }[],
   ];
 
@@ -936,100 +956,11 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
     };
   });
 
-  const relationship_checkins_export: ExportedRelationshipCheckin[] =
-    relationship_checkins.map((c: RelationshipCheckin) => ({
-      ...c,
-      moodContextFlag: c.moodState <= 2 || c.anxietyLevel >= 4,
-      moodContextNote:
-        c.moodState <= 2
-          ? 'low-mood-day'
-          : c.anxietyLevel >= 4
-            ? 'high-anxiety-day'
-            : null,
-    }));
-
-  const checkinsByWeek = new Map<string, RelationshipCheckin[]>();
-  for (const c of relationship_checkins) {
-    const week = getMondayOfWeek(c.date);
-    const existing = checkinsByWeek.get(week) ?? [];
-    existing.push(c);
-    checkinsByWeek.set(week, existing);
-  }
-
-  const relationship_weekly_summaries: RelationshipWeeklySummary[] =
-    [...checkinsByWeek.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([weekStart, logs]) => {
-        const weekEnd = new Date(`${weekStart}T00:00:00`);
-        weekEnd.setDate(weekEnd.getDate() + 6);
-
-        const connections = logs
-          .map((l) => l.connectionRating)
-          .filter((r): r is number => r != null && r > 0);
-        const avgConn =
-          connections.length > 0
-            ? Math.round(
-                (connections.reduce((a, b) => a + b, 0) / connections.length) * 10,
-              ) / 10
-            : null;
-
-        const moodAdj = logs
-          .filter((l) => l.moodState >= 3)
-          .map((l) => l.connectionRating)
-          .filter((r): r is number => r != null && r > 0);
-        const avgMoodAdj =
-          moodAdj.length > 0
-            ? Math.round(
-                (moodAdj.reduce((a, b) => a + b, 0) / moodAdj.length) * 10,
-              ) / 10
-            : null;
-
-        const horsemenCount = logs.reduce(
-          (sum, l) =>
-            sum
-            + (l.usedCriticism ? 1 : 0)
-            + (l.feltContempt ? 1 : 0)
-            + (l.wasDefensive ? 1 : 0)
-            + (l.stonewalled ? 1 : 0),
-          0,
-        );
-
-        const conflicts = logs.filter((l) => l.hadConflict);
-        const repaired = conflicts.filter((l) => l.conflictRepaired === true);
-        const repairRate =
-          conflicts.length > 0
-            ? Math.round((repaired.length / conflicts.length) * 100)
-            : null;
-
-        const positiveCount = logs.reduce(
-          (sum, l) =>
-            sum
-            + (l.turnedToward ? 1 : 0)
-            + (l.expressedAppreciation ? 1 : 0)
-            + (l.physicalAffection ? 1 : 0),
-          0,
-        );
-        const negativeCount = horsemenCount;
-        const posNegRatio =
-          negativeCount > 0
-            ? Math.round((positiveCount / negativeCount) * 10) / 10
-            : positiveCount > 0
-              ? null
-              : null;
-
-        return {
-          weekStart,
-          weekEnd: weekEnd.toISOString().slice(0, 10),
-          daysLogged: logs.length,
-          avgConnectionRating: avgConn,
-          avgMoodAdjustedConnection: avgMoodAdj,
-          horsemenCount,
-          repairRate,
-          posNegRatio,
-          lowMoodDays: logs.filter((l) => l.moodState <= 2).length,
-          highAnxietyDays: logs.filter((l) => l.anxietyLevel >= 4).length,
-        };
-      });
+  const relationship_checkins_export = exportRelationshipCheckins(relationship_checkins, stress_logs);
+  const relationship_weekly_summaries = buildRelationshipWeeklySummaries(
+    relationship_checkins,
+    stress_logs,
+  );
 
   const mesoAnalysis = computeMesoAnalysis({
     exportedAtIso: exportedAt,
@@ -1086,12 +1017,12 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
     cardio_logs: cardio_logs_out,
     bodyweight_logs,
     body_measurement_logs: body_measurement_logs_out,
-    readiness_logs,
+    readiness_logs: readiness_logs.map(toExportedReadinessLog),
     nutrition_logs: nutrition_logs_out,
     hydration_logs,
     sleep_logs,
     recovery_scores,
-    stress_logs,
+    stress_logs: stress_logs.map(toExportedStressLog),
     stress_daily_summaries,
     cbt_thought_records,
     stoic_checkins,
@@ -1116,6 +1047,7 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
     relationship_weekly_summaries,
     named_mesocycles,
     overwhelm_episodes,
+    day_notes,
     meta: meta_filtered,
   };
 }

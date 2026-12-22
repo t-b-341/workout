@@ -640,7 +640,7 @@ export function ReadinessScale({
   );
 }
 
-function ReadinessCounter({
+export function ReadinessCounter({
   label,
   value,
   onChange,

@@ -35,7 +35,9 @@ import type {
   Complex,
   QuickLoadout,
   OverwhelmEpisode,
+  DayNote,
 } from './types';
+import { LEGACY_DAY_NOTES_META_PREFIX, legacyDayNotesFromMeta } from './dayNotesMigration';
 
 export type DirtyRow = {
   id: string;
@@ -70,7 +72,8 @@ export type DirtyRow = {
     | 'named_mesocycles'
     | 'complexes'
     | 'quick_loadouts'
-    | 'overwhelm_episodes';
+    | 'overwhelm_episodes'
+    | 'day_notes';
   rowId: string;
   op: 'upsert' | 'delete';
   /** Server time when last enqueued (for ordering). */
@@ -110,6 +113,7 @@ export class WorkoutDB extends Dexie {
   complexes!: Table<Complex, string>;
   quick_loadouts!: Table<QuickLoadout, string>;
   overwhelm_episodes!: Table<OverwhelmEpisode, string>;
+  day_notes!: Table<DayNote, string>;
   dirty!: Table<DirtyRow, string>;
   meta!: Table<{ key: string; value: unknown }, string>;
 
@@ -872,10 +876,33 @@ export class WorkoutDB extends Dexie {
     this.version(38).stores({}).upgrade(async () => {
       // bicep/thigh added to body_measurement_logs (not indexed). Old rows have them undefined.
     });
+    // v39 — task 006: optional mood/energy/focus/irritability/schoolLoad/sleepHours/tags on stress_logs, painSite on readiness_logs (not indexed).
+    this.version(39).stores({}).upgrade(async () => {
+      // New fields are optional and not indexed. Old rows have them undefined. No data migration needed.
+    });
+    // v40 — day notes moved out of `meta` so they sync.
+    this.version(40).stores({
+      day_notes: 'id, userId, date, updatedAt',
+    }).upgrade(async (tx) => {
+      const db = tx as unknown as WorkoutDB;
+      const legacy = db.meta.where('key').startsWith(LEGACY_DAY_NOTES_META_PREFIX);
+      const notes = legacyDayNotesFromMeta(await legacy.toArray());
+      await db.day_notes.bulkPut(notes);
+      await db.dirty.bulkPut(
+        notes.map((note) => ({
+          id: `day_notes:${note.id}`,
+          table: 'day_notes' as const,
+          rowId: note.id,
+          op: 'upsert' as const,
+          enqueuedAt: Date.now(),
+        })),
+      );
+      await legacy.delete();
+    });
   }
 }
 
-export const SCHEMA_VERSION = 38;
+export const SCHEMA_VERSION = 40;
 
 let _db: WorkoutDB | null = null;
 let _dbUserId: string | null = null;
