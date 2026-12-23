@@ -1,19 +1,22 @@
 name: CI
 
+# A push to a PR branch is covered by the pull_request run, so only master runs on push.
 on:
   push:
+    branches: [master]
   pull_request:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.ci-placeholder-signature
+
 jobs:
-  check:
+  unit:
     runs-on: ubuntu-24.04
-    env:
-      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.ci-placeholder-signature
     steps:
       - uses: actions/checkout@v4
 
@@ -30,11 +33,41 @@ jobs:
 
       - run: npm test
 
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium webkit
-
-      - run: npm run test:e2e
-        env:
-          CI: true
-
       - run: npm run build
+
+  # Split across machines, not workers: Safari tests are timing-sensitive, so each machine
+  # still runs one test at a time. Shards of a browser must add up to all of it.
+  e2e:
+    name: e2e (${{ matrix.project }} ${{ matrix.shard }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: Mobile Chrome, browser: chromium, shard: 1/1 }
+          - { project: Mobile Safari, browser: webkit, shard: 1/2 }
+          - { project: Mobile Safari, browser: webkit, shard: 2/2 }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - run: npm run test:e2e -- --project="${{ matrix.project }}" --shard=${{ matrix.shard }}
+
+  # The branch rule on master requires `check`. It runs even when a job above fails or is
+  # cancelled, because GitHub counts a skipped required check as passed.
+  check:
+    needs: [unit, e2e]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Every job passed
+        run: test "${{ needs.unit.result }}" = success && test "${{ needs.e2e.result }}" = success
