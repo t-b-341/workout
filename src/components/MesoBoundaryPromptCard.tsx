@@ -22,6 +22,7 @@ import { mesoBoundaryPromptContext } from '@/lib/mesoRecommendation';
 import { LIFTS } from '@/lib/seed';
 import { flushDirty, localUpsert } from '@/lib/sync';
 import { todayIso } from '@/lib/time';
+import { useAutoRaise } from '@/lib/todayPrefs';
 import type { Lift, Prescription, SetLog } from '@/lib/types';
 
 type MesoTransitionRow = {
@@ -48,6 +49,7 @@ export function MesoBoundaryPromptCard() {
   const sets = useAllSets();
   const readiness = useAllReadiness();
   const bodyweightLogs = useAllBodyweight();
+  const autoRaise = useAutoRaise();
   const [busy, setBusy] = useState(false);
 
   const today = todayIso();
@@ -68,7 +70,7 @@ export function MesoBoundaryPromptCard() {
     if (!report) return null;
 
     const transitions: MesoTransitionRow[] = [];
-    if (prescriptions && lifts && sessions && sets) {
+    if (autoRaise && prescriptions && lifts && sessions && sets) {
       const range = blockDateRangeForMesoIndex(cfg, ctx.completedMesoIndex);
       if (range) {
         const sessionDateById = new Map(sessions.map((s) => [s.id, s.date]));
@@ -96,7 +98,7 @@ export function MesoBoundaryPromptCard() {
     }
 
     return { ctx, report, transitions };
-  }, [bodyweightLogs, cfg, lifts, prescriptions, readiness, sessions, sets, stored, today]);
+  }, [autoRaise, bodyweightLogs, cfg, lifts, prescriptions, readiness, sessions, sets, stored, today]);
 
   if (!payload || !cfg) return null;
 

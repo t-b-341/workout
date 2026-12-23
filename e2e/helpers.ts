@@ -151,3 +151,46 @@ export async function expectTappableWithoutScrolling(page: Page, control: Locato
   });
   expect(result.covered, `${label} (bottom ${result.bottom}px of ${result.viewport}px) is covered`).toEqual([]);
 }
+
+/** Saved weight of one prescription in the signed-in Dexie database. */
+export async function prescriptionWeight(page: Page, id: string): Promise<number | undefined> {
+  return page.evaluate(
+    ({ name, key }) =>
+      new Promise<number | undefined>((resolve, reject) => {
+        const req = indexedDB.open(name);
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          const get = db.transaction('prescriptions', 'readonly').objectStore('prescriptions').get(key);
+          get.onerror = () => reject(get.error);
+          get.onsuccess = () => {
+            db.close();
+            resolve(get.result?.weight);
+          };
+        };
+      }),
+    { name: `workout-${E2E_USER_ID}`, key: id },
+  );
+}
+
+/** Write one per-device setting. Reload afterwards: Dexie doesn't see raw IndexedDB writes. */
+export async function putMeta(page: Page, key: string, value: unknown): Promise<void> {
+  await page.evaluate(
+    ({ name, row }) =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open(name);
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction('meta', 'readwrite');
+          tx.objectStore('meta').put(row);
+          tx.onerror = () => reject(tx.error);
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+        };
+      }),
+    { name: `workout-${E2E_USER_ID}`, row: { key, value } },
+  );
+}

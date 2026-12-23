@@ -9,6 +9,8 @@ Append new rows; don't edit old ones.
 | 2026-12-06 | Take ESLint 10 despite eslint-config-next's plugins only declaring `eslint` ^9; pin `settings.react.version` | All rules still fire and checks pass; pin avoids eslint-plugin-react's crash on ESLint 10's removed `context.getFilename()` (task 002) |
 | 2026-12-22 | Name new migrations by UTC timestamp | Task 006's migration was recorded in production as `20261220183136`; a four-digit file would sort before it (task 007) |
 | 2026-12-22 | Show the `coffee` tier as "Quick/Custom" but keep the stored value | Past sessions and saved loadouts keep working with no migration (task 008) |
+| 2026-12-22 | Automatic weight increases are off by default, with a per-device switch | Fixed sets, with the effort chosen on the day, suit Tristian better than being told to add weight (task 010) |
+| 2026-12-22 | The Road ahead projection follows the best day in each two weeks and skips gaps and lone easy days | Easy days, missed weeks and kids weeks shouldn't look like falling behind (task 010) |
 
 ## Automation readiness
 

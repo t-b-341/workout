@@ -90,7 +90,7 @@ import { sortTemplatesProgramOrder } from '@/lib/seed';
 import { QuickSessionView } from './QuickSessionView';
 import { StoicMomentSheet } from './StoicMomentSheet';
 import { OverwhelmProtocol } from './OverwhelmProtocol';
-import { useHidePrescribed, useDisabledTemplateIds } from '@/lib/todayPrefs';
+import { getAutoRaise, useAutoRaise, useHidePrescribed, useDisabledTemplateIds } from '@/lib/todayPrefs';
 
 const MINI_TEMPLATE_IDS = new Set(['L2', 'U3', 'L3', 'S1']);
 
@@ -202,7 +202,11 @@ export function TodayView() {
 
   const openReplayRecap = useCallback(async () => {
     if (!session?.completedAt) return;
-    const p = await buildSessionRecapPayload({ session, progression: null });
+    const p = await buildSessionRecapPayload({
+      session,
+      progression: null,
+      autoRaise: await getAutoRaise(),
+    });
     if (p) setSessionRecap(p);
   }, [session, setSessionRecap]);
 
@@ -675,6 +679,7 @@ export function TodayView() {
           progression={sessionRecap.progression}
           prs={sessionRecap.prs}
           highlights={sessionRecap.highlights}
+          autoRaise={sessionRecap.autoRaise}
           replay={sessionRecap.replay}
         />
       )}
@@ -928,6 +933,7 @@ function SessionCompleteBanner({
   onViewRecap: () => Promise<void>;
 }) {
   const [recapBusy, setRecapBusy] = useState(false);
+  const autoRaise = useAutoRaise();
   const durationMs = sessionDurationMs(session, sets);
   return (
     <div
@@ -962,7 +968,13 @@ function SessionCompleteBanner({
           )}
         </div>
         <p className="text-xs text-emerald-200/60 mt-1.5">
-          You can still edit sets below; use <span className="text-emerald-100/90">Re-run progression</span> if you change something material.
+          {autoRaise ? (
+            <>
+              You can still edit sets below; use <span className="text-emerald-100/90">Re-run progression</span> if you change something material.
+            </>
+          ) : (
+            'You can still edit sets below.'
+          )}
         </p>
         <button
           type="button"
@@ -1124,6 +1136,7 @@ function FinishSessionButton({
   onRecap: (payload: SessionRecapPayload) => void | Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
+  const autoRaise = useAutoRaise();
   const [summary, setSummary] = useState<{ advanced: number; held: number; skipped: number; durationMs: number | null } | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const liftById = useMemo(() => new Map(lifts.map((l) => [l.id, l])), [lifts]);
@@ -1147,7 +1160,9 @@ function FinishSessionButton({
       const db = getDb();
       const sessionSets = await db.set_logs.where('sessionLogId').equals(stored.id).toArray();
       let advanced = 0, held = 0, skipped = 0;
-      for (const p of prescriptions) {
+      // Read here, not from the hook, so a just-changed setting always wins.
+      const raise = await getAutoRaise();
+      for (const p of raise ? prescriptions : []) {
         const dec = decideProgression(p, sessionSets, stored, undefined, liftById);
         if (dec.advanced) {
           advanced++;
@@ -1182,6 +1197,7 @@ function FinishSessionButton({
         const payload = await buildSessionRecapPayload({
           session: finalSession,
           progression,
+          autoRaise: raise,
         });
         if (payload) onRecap(payload);
       }
@@ -1189,6 +1205,9 @@ function FinishSessionButton({
       setBusy(false);
     }
   }
+
+  // Once finished, this button only re-runs progression.
+  if (session.completedAt && !autoRaise) return null;
 
   return (
     <div className="space-y-2 pt-2">

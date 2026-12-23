@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  setAutoRaise,
+  useAutoRaise,
   setHidePrescribed,
   useHidePrescribed,
   useDisabledTemplateIds,
@@ -11,6 +13,7 @@ import {
   toggleQuickTierDisabled,
   useDisabledQuickTiers,
 } from '@/lib/todayPrefs';
+import { useState } from 'react';
 import { TIER_NAMES } from '@/lib/quickSession';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getDb } from '@/lib/db';
@@ -98,6 +101,39 @@ export function TodayPrescribedPrefCard() {
           })}
         </div>
       </div>
+    </div>
+  );
+}
+
+export function AutoRaiseCard() {
+  const stored = useAutoRaise();
+  // Shown at once: Safari can miss the live update during the first sync.
+  const [tapped, setTapped] = useState<boolean | null>(null);
+  const on = tapped ?? stored === true;
+
+  function toggle() {
+    setTapped(!on);
+    void setAutoRaise(!on);
+  }
+
+  return (
+    <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <div className="text-sm font-medium text-zinc-200">Raise weights automatically</div>
+        <p className="text-xs text-zinc-500 mt-1">
+          When on, hitting all your reps on a planned day raises that lift next time. Off means weights
+          change only when you edit them. This device only.
+        </p>
+      </div>
+      <button
+        type="button"
+        aria-pressed={on}
+        aria-label={on ? 'Turn off automatic increases' : 'Turn on automatic increases'}
+        onClick={toggle}
+        className={`shrink-0 h-9 w-14 rounded-full relative transition-colors ${on ? 'bg-amber-500' : 'bg-zinc-700'}`}
+      >
+        <span className={`absolute top-1 h-7 w-7 rounded-full bg-zinc-950 transition-[left] ${on ? 'left-6' : 'left-1'}`} />
+      </button>
     </div>
   );
 }

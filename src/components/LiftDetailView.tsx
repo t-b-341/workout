@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getDb } from '@/lib/db';
-import { useAllBodyweight, useAllReadiness, useAllSets, useLifts, useSessionsAfterReadiness } from '@/lib/hooks';
-import { fmtDate } from '@/lib/time';
+import { useActiveUserGoals, useAllBodyweight, useAllReadiness, useAllSets, useLifts, useSessionsAfterReadiness } from '@/lib/hooks';
+import { fmtDate, todayIso } from '@/lib/time';
 import { buildLiftHistory, est1RM, liftPRs } from '@/lib/stats';
+import { buildRoadAhead, goalTargetFor, hasRoadAhead } from '@/lib/roadAhead';
 import { toggleFavoriteLift, useFavoriteLiftIds } from '@/lib/favoriteLifts';
 import { ProgressLineChart } from './Sparkline';
+import { RoadAheadCard } from './RoadAheadCard';
 import { PageShell } from './PageShell';
 import type { Prescription } from '@/lib/types';
 
@@ -20,6 +22,7 @@ export function LiftDetailView({ liftId }: { liftId: string }) {
   const allSessions = useSessionsAfterReadiness();
   const allBw = useAllBodyweight();
   const allRx = useAllReadiness();
+  const goals = useActiveUserGoals();
   const prescriptions = useLiveQuery(async () => {
     const all = await getDb().prescriptions.where('liftId').equals(liftId).toArray();
     return all.sort((a, b) => a.templateId.localeCompare(b.templateId));
@@ -32,6 +35,8 @@ export function LiftDetailView({ liftId }: { liftId: string }) {
         : [],
     [liftId, allSets, allSessions, allBw, allRx],
   );
+  const today = todayIso();
+  const road = useMemo(() => buildRoadAhead(points, today), [points, today]);
   const prs = useMemo(
     () =>
       allSets && allSessions
@@ -94,6 +99,10 @@ export function LiftDetailView({ liftId }: { liftId: string }) {
           </div>
         )}
       </div>
+
+      {road && hasRoadAhead(lift) && (
+        <RoadAheadCard road={road} liftName={lift.name} goalTarget={goalTargetFor(liftId, goals ?? [])} />
+      )}
 
       {prescriptions.length > 0 && (
         <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 space-y-2">

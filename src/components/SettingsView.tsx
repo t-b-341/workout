@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useLayoutMode } from '@/lib/layoutMode';
 import { PageShell } from './PageShell';
-import { QuickSessionLengthsCard, TodayPrescribedPrefCard, VisibleMeasurementsCard } from './TodayPrescribedPrefCard';
+import { AutoRaiseCard, QuickSessionLengthsCard, TodayPrescribedPrefCard, VisibleMeasurementsCard } from './TodayPrescribedPrefCard';
 import { TrackerReminderCard } from './TrackerReminderCard';
 import { WellnessTargetsCard } from './WellnessTargetsCard';
 
@@ -14,6 +14,7 @@ export function SettingsView() {
       <TrackerReminderCard />
       <WellnessTargetsCard />
       <TodayPrescribedPrefCard />
+      <AutoRaiseCard />
       <QuickSessionLengthsCard />
       <VisibleMeasurementsCard />
       <LayoutChoiceCard />
