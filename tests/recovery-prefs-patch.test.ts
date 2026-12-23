@@ -1,21 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-type MetaRow = { key: string; value: unknown };
+import { createFakeDb } from './fakeDb';
 
-const metaState = new Map<string, MetaRow>();
+const local = vi.hoisted(() => ({ db: null as unknown }));
 
-vi.mock('../src/lib/db', () => {
-  return {
-    getDb: () => ({
-      meta: {
-        get: async (key: string) => metaState.get(key),
-        put: async (row: MetaRow) => {
-          metaState.set(row.key, row);
-        },
-      },
-    }),
-  };
-});
+vi.mock('../src/lib/db', () => ({ getDb: () => local.db }));
+vi.mock('../src/lib/sync', () => ({
+  flushDirty: async () => {},
+  localUpsert: async (table: string, row: Record<string, unknown>) =>
+    (local.db as ReturnType<typeof createFakeDb>)[table].put(row),
+}));
 
 import {
   DEFAULT_RECOVERY_PREFS,
@@ -26,7 +20,7 @@ import {
 
 describe('patchRecoveryPrefs', () => {
   beforeEach(() => {
-    metaState.clear();
+    local.db = createFakeDb();
   });
 
   it('updates nutrition defaults while preserving other prefs', async () => {

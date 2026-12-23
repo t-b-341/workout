@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { E2E_USER_ID } from '../src/lib/supabase/e2eStub';
-import { installFixedClock, prescriptionWeight, putMeta, signIn, skipReadiness } from './helpers';
+import { installFixedClock, prescriptionWeight, putServerSetting, serverSettings, signIn, skipReadiness } from './helpers';
 import { seedHistoryWeeks } from './seed';
 
 type DevWindow = {
@@ -19,8 +19,16 @@ async function expectPushPressWeight(page: Page, weight: number) {
 
 async function turnOn(page: Page) {
   await page.goto('/settings');
-  await page.getByRole('button', { name: 'Turn on automatic increases' }).click({ timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Turn off automatic increases' })).toBeVisible();
+  const on = page.getByRole('button', { name: 'Turn off automatic increases' });
+  // Retried like `skipReadiness`: WebKit sometimes drops a tap right after a page load.
+  await expect(async () => {
+    if (!(await on.isVisible())) {
+      await page.getByRole('button', { name: 'Turn on automatic increases' }).click({ timeout: 2_000 });
+    }
+    await expect(on).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  // The switch moves before the save finishes, and the next step loads a new page.
+  await expect.poll(async () => (await serverSettings(page))['progression:autoRaise:v1']).toBe(true);
 }
 
 /** Monday's Push Press is 2 sets of 3–6 at 145, so 6 and 6 earns the next weight. */
@@ -61,7 +69,7 @@ async function openBlockPrompt(page: Page) {
   await page.goto('/program');
   await expect(page.getByRole('heading', { name: 'Program' }).first()).toBeVisible();
   // The suite clock's Monday then starts week 1 of block 2.
-  await putMeta(page, 'mesocycle:config', { startDate: '2026-10-05', accumulation: 4, deload: 1 });
+  await putServerSetting(page, 'mesocycle:config', { startDate: '2026-10-05', accumulation: 4, deload: 1 });
   await page.reload();
   await expect(page.getByRole('button', { name: 'Apply suggestion' })).toBeVisible();
 }

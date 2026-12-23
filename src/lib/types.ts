@@ -182,6 +182,16 @@ export type QueuedMovement = {
   repMax: number;
 };
 
+/** One synced setting. `id` is the setting key; see `settingsCarry.ts` for the `@phone` / `@pc` forms. */
+export type UserSetting = {
+  id: string;
+  userId?: string;
+  value: unknown;
+  /** Set by the device that made the change. The later edit wins. */
+  editedAt: string;
+  updatedAt?: string;
+};
+
 /** A planned Quick/Custom workout. Not training until it is started, so nothing in history or trends reads it. */
 export type QueuedWorkout = {
   id: string;

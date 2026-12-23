@@ -2,12 +2,14 @@
 
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getDb } from './db';
+import { loadSetting, putSetting } from './settings';
+import { SETTING_KEYS } from './settingsCarry';
 import { addDaysIso } from './time';
 import { startOfWeekIso, isoWeekOf } from './stats';
 
 /** A mesocycle = N accumulation weeks + M deload weeks, anchored at a
- *  Monday. We persist this in Dexie's `meta` table (local-only — does not
- *  sync to Supabase yet; one config per device, re-enter on new device).
+ *  Monday. Saved as one synced setting, since its fields only make sense
+ *  together.
  *
  *  **Block boundaries:** Use `anchorMonday`, `blockStartMondayForMesoIndex`, and
  *  `blockDateRangeForMesoIndex` when stats must align to Meso K’s calendar
@@ -26,8 +28,6 @@ export type MesocycleConfig = {
   deload: number;
 };
 
-const META_KEY = 'mesocycle:config';
-
 /** Dexie `meta` key — remembers which new-meso Monday we already prompted for (Step 4 UI). */
 const BOUNDARY_PROMPT_META_KEY = 'mesocycle:lastBoundaryPrompt:v1';
 
@@ -45,8 +45,7 @@ export function defaultMesoConfig(today: string = new Date().toISOString().slice
 }
 
 export async function loadMesoConfig(): Promise<MesocycleConfig> {
-  const row = await getDb().meta.get(META_KEY);
-  const v = row?.value as Partial<MesocycleConfig> | undefined;
+  const v = (await loadSetting(SETTING_KEYS.mesocycle)) as Partial<MesocycleConfig> | undefined;
   if (!v || !v.startDate) return defaultMesoConfig();
   return {
     startDate: v.startDate,
@@ -56,7 +55,7 @@ export async function loadMesoConfig(): Promise<MesocycleConfig> {
 }
 
 export async function saveMesoConfig(cfg: MesocycleConfig) {
-  await getDb().meta.put({ key: META_KEY, value: cfg });
+  await putSetting(SETTING_KEYS.mesocycle, cfg);
 }
 
 export async function loadMesoBoundaryPromptState(): Promise<MesoBoundaryPromptState | null> {

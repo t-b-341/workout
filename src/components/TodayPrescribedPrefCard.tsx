@@ -48,7 +48,7 @@ export function TodayPrescribedPrefCard() {
           <div className="text-sm font-medium text-zinc-200">Hide prescribed sessions on Today</div>
           <p className="text-xs text-zinc-500 mt-1">
             Hides the scheduled-session prompt and planner on the Today tab. Your Quick Session and
-            trackers stay. This device only.
+            trackers stay. Applies on all your devices.
           </p>
         </div>
         {hidden ? (
@@ -76,7 +76,7 @@ export function TodayPrescribedPrefCard() {
       <div className="border-t border-zinc-800 pt-3 mt-1 space-y-2">
         <div className="text-sm font-medium text-zinc-200">Visible templates</div>
         <p className="text-xs text-zinc-500">
-          Choose which prescribed workouts appear in the Today picker. Disabling all reverts to showing all. This device only.
+          Choose which prescribed workouts appear in the Today picker. Disabling all reverts to showing all. Applies on all your devices.
         </p>
         <div className="space-y-1.5">
           {orderedTemplates.map((t) => {
@@ -122,7 +122,7 @@ export function AutoRaiseCard() {
         <div className="text-sm font-medium text-zinc-200">Raise weights automatically</div>
         <p className="text-xs text-zinc-500 mt-1">
           When on, hitting all your reps on a planned day raises that lift next time. Off means weights
-          change only when you edit them. This device only.
+          change only when you edit them. Applies on all your devices.
         </p>
       </div>
       <button
@@ -145,7 +145,7 @@ export function VisibleMeasurementsCard() {
     <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 space-y-2">
       <div className="text-xs uppercase tracking-wider text-zinc-500">Visible measurements</div>
       <p className="text-xs text-zinc-500">
-        Choose which measurement fields appear in the Weekly tracker. This device only.
+        Choose which measurement fields appear in the Weekly tracker. Applies on all your devices.
       </p>
       <div className="space-y-1.5">
         {MEASURE_FIELDS.map((f) => {
@@ -177,7 +177,7 @@ export function QuickSessionLengthsCard() {
     <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 space-y-2">
       <div className="text-xs uppercase tracking-wider text-zinc-500">Quick Session lengths</div>
       <p className="text-xs text-zinc-500">
-        {TIER_NAMES.coffee} always shows. With the others off, Quick Session opens straight to it. This device only.
+        {TIER_NAMES.coffee} always shows. With the others off, Quick Session opens straight to it. Applies on all your devices.
       </p>
       <div className="space-y-1.5">
         {OPTIONAL_QUICK_TIERS.map((tier) => {

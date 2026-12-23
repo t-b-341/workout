@@ -45,7 +45,7 @@ See **[Appendix: option-by-option ratings](#appendix-cursor-assisted-difficulty-
 
 ### Mesocycle config
 
-**What it is:** Mesocycle anchor and block length (`accumulation` + `deload` weeks) live in Dexie **`meta`** (`src/lib/mesocycle.ts`), not in Supabase. `ProgramEditor.tsx` shows position-in-block and advisory copy (including recommendations about block length).
+**What it is:** Mesocycle anchor and block length (`accumulation` + `deload` weeks) are a synced setting in `user_settings` (`src/lib/mesocycle.ts`, task 014). `ProgramEditor.tsx` shows position-in-block and advisory copy (including recommendations about block length).
 
 **What the app uses today:** **Display and text guidance** on the Program tab. It does **not** flip `SessionLog.deload`, alter `decideProgression`, or change `recommendMode`. A new device does not get mesocycle config from sync until the user re-enters it.
 
@@ -198,7 +198,7 @@ So HRV can move **recovery scoring text** on the Recovery page but does **not** 
 |------|-----------------|--------------------------------------|---------------|
 | Template group/intensity | Yes | No | `seed.ts`, `types.ts` |
 | Session reason | Rarely used in UI | No | `types.ts`, vs `notes` in `SessionEditSheet` |
-| Mesocycle | Yes (local meta) | No | `mesocycle.ts`, `ProgramEditor.tsx` |
+| Mesocycle | Yes (`user_settings`) | No | `mesocycle.ts`, `ProgramEditor.tsx` |
 | HRV | Yes | Recovery score only, not `recommendMode` | `recovery.ts`, `ReadinessForm.tsx` |
 | Mindfulness minutes | Yes | Weekly target/stats only | hooks, `stats.ts`, `MindfulnessTodayCard` |
 | Injury / body readiness | Yes | No automatic training rules | `InjuryTrackingPanel.tsx`, sync tables |
@@ -225,7 +225,6 @@ Each row is a concrete “what you could build” from the sections above. Ratin
 | Default `effortScale` (or similar) from template intensity | **M–L** | Small if only default on session create; **L** if it must persist, sync, and interact with user overrides in `SessionHeader`. |
 | Surface `SessionLog.reason` in UI (“why this mode”) | **S** | Form + `localUpsert`; type already exists. |
 | Use `SessionLog.reason` in History/analytics | **M** | Depends on report design; may need filters, exports, empty-state handling. |
-| Server-backed mesocycle (sync across devices) | **L** | New remote table or profile field, migration, RLS, `syncCodec` + dirty tables, migration story for existing meta-only config. |
 | Auto-deload week from mesocycle position (e.g. set `deload` flag) | **M** | Local-only: derive from `mesocyclePosition` + session date; must not fight manual toggles; needs tests around week boundaries. |
 | Gate / adjust `decideProgression` during meso deload week | **M** | Central change in `progression.ts` + finish-session flow; test matrix grows (deload + light + per-side). |
 | Fold HRV into `recommendMode` | **M** | Pure logic change + tests + copy; watch interactions with `hrvSkipped` and missing HRV. |

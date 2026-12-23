@@ -1,6 +1,7 @@
 'use client';
 
-import { getDb } from './db';
+import { loadSettingGroup, putSettingItems, type SettingGroup } from './settings';
+import { SETTING_KEYS } from './settingsCarry';
 
 export const PROGRAM_TARGET_METRICS = [
   '1rm',
@@ -42,8 +43,6 @@ export type SummaryProgramTarget = {
   unit: ProgramTargetUnit;
   liftId: string | null;
 };
-
-export const PROGRAM_TARGETS_META_KEY = 'export:programTargets:v2';
 
 function isMetric(v: unknown): v is ProgramTargetMetric {
   return typeof v === 'string' && (PROGRAM_TARGET_METRICS as readonly string[]).includes(v);
@@ -453,33 +452,52 @@ function isLegacyTextOnlyProgramTargets(raw: unknown): boolean {
   return 'text' in o && typeof o.text === 'string' && !('metric' in o);
 }
 
-export async function loadProgramTargetsStored(): Promise<ProgramTargetStored[]> {
-  const row = await getDb().meta.get(PROGRAM_TARGETS_META_KEY);
-  const raw = row?.value;
-  if (isLegacyTextOnlyProgramTargets(raw)) {
-    await getDb().meta.delete(PROGRAM_TARGETS_META_KEY);
-    return DEFAULT_PROGRAM_TARGETS_STORED.map((x) => ({ ...x }));
+/** Later edits on top of the list from before settings synced. `false` marks a removed target. */
+export function mergeProgramTargets({ base, items }: SettingGroup): ProgramTargetStored[] {
+  const raw = Array.isArray(base) && base.length > 0 && !isLegacyTextOnlyProgramTargets(base)
+    ? base
+    : DEFAULT_PROGRAM_TARGETS_STORED;
+  const byId = new Map<string, unknown>();
+  for (const item of raw) {
+    const id = item && typeof item === 'object' ? String((item as { id?: string }).id ?? '').trim() : '';
+    if (id) byId.set(id, item);
   }
-  if (!Array.isArray(raw) || raw.length === 0) {
-    return DEFAULT_PROGRAM_TARGETS_STORED.map((x) => ({ ...x }));
+  for (const { item, value } of items) {
+    if (value && typeof value === 'object') byId.set(item, value);
+    else byId.delete(item);
   }
   const out: ProgramTargetStored[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== 'object') continue;
-    const id = String((item as { id?: string }).id ?? '').trim();
-    if (!id) continue;
+  for (const [id, item] of byId) {
     const fallback = DEFAULT_PROGRAM_TARGETS_STORED.find((d) => d.id === id);
     const merged = normalizeProgramTargetStored(item as Partial<ProgramTargetStored>, fallback);
     if (merged) out.push(merged);
   }
-  if (out.length === 0) {
-    return DEFAULT_PROGRAM_TARGETS_STORED.map((x) => ({ ...x }));
-  }
-  return out;
+  return out.length > 0 ? out : DEFAULT_PROGRAM_TARGETS_STORED.map((x) => ({ ...x }));
 }
 
-export async function saveProgramTargetsStored(rows: ProgramTargetStored[]): Promise<void> {
-  await getDb().meta.put({ key: PROGRAM_TARGETS_META_KEY, value: rows });
+export async function loadProgramTargetsStored(): Promise<ProgramTargetStored[]> {
+  return mergeProgramTargets(await loadSettingGroup(SETTING_KEYS.programTargets));
+}
+
+/** Rows that differ from `before`, with `false` for removed ones. */
+export function programTargetChanges(
+  before: ProgramTargetStored[],
+  after: ProgramTargetStored[],
+): Record<string, ProgramTargetStored | false> {
+  const old = new Map(before.map((row) => [row.id, JSON.stringify(row)]));
+  const kept = new Set(after.map((row) => row.id));
+  return {
+    ...Object.fromEntries(before.filter((row) => !kept.has(row.id)).map((row) => [row.id, false as const])),
+    ...Object.fromEntries(after.filter((row) => old.get(row.id) !== JSON.stringify(row)).map((row) => [row.id, row])),
+  };
+}
+
+/** `before` is the list the edits started from, so rows another device added meanwhile are kept. */
+export async function saveProgramTargetsStored(
+  before: ProgramTargetStored[],
+  after: ProgramTargetStored[],
+): Promise<void> {
+  await putSettingItems(SETTING_KEYS.programTargets, programTargetChanges(before, after));
 }
 
 export async function loadExportProgramTargetsForSummary(): Promise<SummaryProgramTarget[]> {

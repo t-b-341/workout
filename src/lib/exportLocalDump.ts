@@ -3,6 +3,7 @@
 import { getDb } from './db';
 import type { SupplementLogExport } from './supplements';
 import { buildWorkdayLogsExport } from './workday';
+import { SETTING_KEYS, WORKDAY_SETTING_PREFIX } from './settingsCarry';
 import {
   buildExportSchemaDocumentation,
   type ExportedFitnessGoal,
@@ -61,6 +62,7 @@ import type {
   TrainingChecklistItem,
   OverwhelmEpisode,
   DayNote,
+  UserSetting,
 } from './types';
 import {
   SESSION_LABEL_TYPES,
@@ -80,8 +82,6 @@ const FULL_LOCAL_EXPORT_SCHEMA_VERSION = 41;
 
 const MEANINGFUL_META_PREFIXES = [
   'workout:supplements:v1:',
-  'workout:workday:v1:',
-  'recovery:prefs',
   'meso:config',
 ] as const;
 
@@ -387,7 +387,7 @@ export type FullLocalExport = {
   hrv_skip_summary: HrvSkipSummary;
   /** User-defined lifting goals with export-time progress. */
   user_goals: ExportedUserGoal[];
-  /** Work shift checklist entries from Dexie meta (`workout:workday:v1:*`). */
+  /** Work shift checklist entries (`workout:workday:v1:*` settings). */
   workday_logs: ReturnType<typeof buildWorkdayLogsExport>;
   /** Supplement checklist rows from synced `supplement_logs` Dexie table. */
   supplement_logs: SupplementLogExport[];
@@ -546,6 +546,7 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
     pullup_logs,
     day_notes,
     meta,
+    settings,
   ] = await Promise.all([
     db.lifts.toArray(),
     db.templates.toArray(),
@@ -573,6 +574,7 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
     db.pullup_logs.orderBy('loggedAt').toArray(),
     db.day_notes.orderBy('date').toArray(),
     db.meta.toArray(),
+    db.user_settings.toArray(),
   ]) as [
     Lift[],
     SessionTemplate[],
@@ -600,13 +602,9 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
     PullupLog[],
     DayNote[],
     { key: string; value: unknown }[],
+    UserSetting[],
   ];
 
-  const meta_filtered = meta.filter((m: { key: string; value: unknown }) =>
-    MEANINGFUL_META_PREFIXES.some((prefix) =>
-      (m.key as string).startsWith(prefix),
-    ),
-  );
   const lifts = liftsRaw.map((lift: Lift) => ({
     ...lift,
     loadScale: normalizedLoadScale(lift.loadScale ?? 'normal'),
@@ -768,7 +766,18 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
       measuredMin: r.hrvMeasuredMin ?? null,
     }));
 
-  const workday_logs = buildWorkdayLogsExport(meta);
+  const workday_logs = buildWorkdayLogsExport(settings);
+  // Settings moved to their own table in Dexie v42; the export keeps showing them under `meta`.
+  const meta_filtered = [
+    ...meta.filter((m) => MEANINGFUL_META_PREFIXES.some((prefix) => m.key.startsWith(prefix))),
+    ...(settings.some((row) => row.id.startsWith(SETTING_KEYS.recoveryPrefs))
+      ? [{ key: SETTING_KEYS.recoveryPrefs as string, value: prefs as unknown }]
+      : []),
+    ...workday_logs.map(({ date, shift, updatedAt }) => ({
+      key: `${WORKDAY_SETTING_PREFIX}${date}`,
+      value: { shift, updatedAt } as unknown,
+    })),
+  ];
   const supplementRows = await db.supplement_logs.orderBy('date').toArray();
   const caffeine_logs = (await db.caffeine_logs.toArray())
     .sort((a, b) => a.loggedAt.localeCompare(b.loggedAt));

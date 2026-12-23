@@ -173,24 +173,23 @@ export async function prescriptionWeight(page: Page, id: string): Promise<number
   );
 }
 
-/** Write one per-device setting. Reload afterwards: Dexie doesn't see raw IndexedDB writes. */
-export async function putMeta(page: Page, key: string, value: unknown): Promise<void> {
+/** Save one synced setting on the server. Reload afterwards so the app pulls it. */
+export async function putServerSetting(page: Page, key: string, value: unknown): Promise<void> {
   await page.evaluate(
-    ({ name, row }) =>
-      new Promise<void>((resolve, reject) => {
-        const req = indexedDB.open(name);
-        req.onerror = () => reject(req.error);
-        req.onsuccess = () => {
-          const db = req.result;
-          const tx = db.transaction('meta', 'readwrite');
-          tx.objectStore('meta').put(row);
-          tx.onerror = () => reject(tx.error);
-          tx.oncomplete = () => {
-            db.close();
-            resolve();
-          };
-        };
-      }),
-    { name: `workout-${E2E_USER_ID}`, row: { key, value } },
+    ({ id, userId, settingValue }) => {
+      const table = 'e2e:db:user_settings';
+      const now = new Date().toISOString();
+      const rows = (JSON.parse(localStorage.getItem(table) ?? '[]') as { id: string }[]).filter((r) => r.id !== id);
+      const row = { id, user_id: userId, value: settingValue, edited_at: now, updated_at: now };
+      localStorage.setItem(table, JSON.stringify([...rows, row]));
+    },
+    { id: `${E2E_USER_ID}:${key}`, userId: E2E_USER_ID, settingValue: value },
   );
+}
+
+/** Synced settings on the server, by key. */
+export async function serverSettings(page: Page): Promise<Record<string, unknown>> {
+  const raw = await page.evaluate(() => localStorage.getItem('e2e:db:user_settings') ?? '[]');
+  const rows = JSON.parse(raw) as { id: string; value: unknown }[];
+  return Object.fromEntries(rows.map((row) => [row.id.slice(E2E_USER_ID.length + 1), row.value]));
 }

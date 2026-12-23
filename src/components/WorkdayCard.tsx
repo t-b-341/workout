@@ -2,7 +2,6 @@
 
 import {
   durationHrForShift,
-  normalizeWorkdayValue,
   saveWorkday,
   type WorkdayShift,
   useWorkdayForDate,
@@ -15,9 +14,7 @@ function localDayOfWeek(dateIso: string): number {
 }
 
 export function WorkdayCard({ date }: Props) {
-  const metaRow = useWorkdayForDate(date);
-  const payload = normalizeWorkdayValue(metaRow?.value);
-  const selected = payload.shift;
+  const selected = useWorkdayForDate(date)?.shift ?? null;
   const dow = localDayOfWeek(date);
   const isSunday = dow === 0;
 

@@ -1,13 +1,13 @@
 'use client';
 
 import { useLiveQuery } from 'dexie-react-hooks';
-import { getDb } from '@/lib/db';
+import { groupIds, loadSettingGroup, putSettingItems } from '@/lib/settings';
+import { SETTING_KEYS } from '@/lib/settingsCarry';
 import type { Lift, Prescription } from '@/lib/types';
 
-const META_KEY = 'favorite-lifts:v1';
+type FavoriteLiftsMetaV1 = { ids: string[] };
 
-export type FavoriteLiftsMetaV1 = { ids: string[] };
-
+/** The list as saved before settings synced. */
 export function normalizeFavoriteLiftIds(raw: unknown): string[] {
   if (!raw || typeof raw !== 'object') return [];
   const ids = (raw as FavoriteLiftsMetaV1).ids;
@@ -16,31 +16,19 @@ export function normalizeFavoriteLiftIds(raw: unknown): string[] {
 }
 
 export async function loadFavoriteLiftIds(): Promise<string[]> {
-  const row = await getDb().meta.get(META_KEY);
-  return normalizeFavoriteLiftIds(row?.value);
-}
-
-export async function setFavoriteLiftIds(ids: string[]): Promise<void> {
-  const dedup = [...new Set(ids)];
-  await getDb().meta.put({ key: META_KEY, value: { ids: dedup } satisfies FavoriteLiftsMetaV1 });
+  const { base, items } = await loadSettingGroup(SETTING_KEYS.favoriteLifts);
+  return groupIds({ base: normalizeFavoriteLiftIds(base), items });
 }
 
 export async function toggleFavoriteLift(liftId: string): Promise<void> {
-  const cur = await loadFavoriteLiftIds();
-  const i = cur.indexOf(liftId);
-  if (i >= 0) {
-    await setFavoriteLiftIds(cur.filter((id) => id !== liftId));
-  } else {
-    await setFavoriteLiftIds([...cur, liftId]);
-  }
+  const on = (await loadFavoriteLiftIds()).includes(liftId);
+  await putSettingItems(SETTING_KEYS.favoriteLifts, { [liftId]: !on });
 }
 
-/** Subscribes to Dexie meta; re-renders when favorites change. */
+/** Re-renders when favorites change here or on another device. */
 export function useFavoriteLiftIds(): string[] {
-  const row = useLiveQuery(() => getDb().meta.where('key').equals(META_KEY).first(), []);
-  return normalizeFavoriteLiftIds(row?.value);
+  return useLiveQuery(loadFavoriteLiftIds, []) ?? [];
 }
-
 /**
  * Prescriptions for the same template: pinned lifts first (in pin order), then
  * the rest in original `order`.

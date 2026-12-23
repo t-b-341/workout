@@ -15,6 +15,11 @@ Append new rows; don't edit old ones.
 | 2026-12-22 | Swap offers every exercise, current family first, instead of only that family | Any exercise is reachable from any preset, and close variants stay at the top (task 011) |
 | 2026-12-22 | Queued workouts get their own synced table, not a status on `session_logs` | Nothing in history, progression or trends can count them by mistake (task 013) |
 | 2026-12-22 | A queued workout leaves the queue on Finish, not on Start | A quick session can't be reopened after leaving it, so removing it on Start could lose the plan (task 013) |
+| 2026-12-23 | Preferences sync through one table, `user_settings`, with a row per setting, list item, day or field | Two devices changing different things keep both changes (task 014) |
+| 2026-12-23 | At first sync the phone's old settings beat the PC's; after that the latest edit wins | Tristian: "generally the phone should beat the PC". Old values are kept as separate read-only rows, so sync order doesn't matter (task 014) |
+| 2026-12-23 | Overwhelm contacts stay on each device for now | They are other people's details, and Tristian hasn't chosen to upload them (task 014) |
+| 2026-12-23 | Synced settings are switched off, never deleted | A pull only sees changed rows, so another device would miss a delete (task 014) |
+| 2026-12-23 | A full pull leaves alone any row that is queued, or was uploaded after it asked the server, in every table | The server's answer is older than that change; it could drop a new row or bring back a deleted one (task 014) |
 
 ## Automation readiness
 
