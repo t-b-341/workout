@@ -124,7 +124,7 @@ Push to GitHub, import in [Vercel](https://vercel.com), and set
 Access). Add the Vercel URL to the GitHub OAuth app redirect URIs.
 
 GitHub Actions runs **lint, typecheck, unit tests, Playwright mobile smoke, and
-production build** on every push and pull request (`.github/workflows/ci.yml`).
+production build** on every pull request and on master (`.github/workflows/ci.yml`).
 Before a meaningful release, see `docs/release-checklist.md`.
 
 ## Tests
