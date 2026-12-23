@@ -1429,11 +1429,14 @@ function ProgramTargetsEditor({ lifts }: { lifts: Pick<Lift, 'id' | 'name'>[] })
   );
   const [storedTokenSeen, setStoredTokenSeen] = useState(storedToken);
   const [draft, setDraft] = useState<ProgramTargetStored[] | null>(null);
+  /** The list `draft` started from. A sync can change `stored` while editing. */
+  const [base, setBase] = useState<ProgramTargetStored[]>([]);
   const [dirty, setDirty] = useState(false);
 
   if (storedToken !== storedTokenSeen) {
     setStoredTokenSeen(storedToken);
     if (!dirty && stored !== undefined) {
+      setBase(stored);
       setDraft(stored.map((x) => ({ ...x })));
     }
   }
@@ -1454,12 +1457,13 @@ function ProgramTargetsEditor({ lifts }: { lifts: Pick<Lift, 'id' | 'name'>[] })
 
   async function saveAll() {
     if (!draft) return;
-    await saveProgramTargetsStored(draft);
+    await saveProgramTargetsStored(base, draft);
     setDirty(false);
   }
 
   function revert() {
     if (stored) {
+      setBase(stored);
       setDraft(stored.map((x) => ({ ...x })));
       setDirty(false);
     }

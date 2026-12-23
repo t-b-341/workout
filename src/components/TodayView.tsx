@@ -35,7 +35,6 @@ import type {
 import { SUPPLEMENT_ITEMS, useSupplementsForDate } from '@/lib/supplements';
 import {
   durationHrForShift,
-  normalizeWorkdayValue,
   useWorkdayForDate,
   type WorkdayShift,
 } from '@/lib/workday';
@@ -899,7 +898,7 @@ function TodayTrackers({
       <CollapsibleCard
         sectionId="workday"
         title="Work day"
-        summary={workdaySummary(normalizeWorkdayValue(workday?.value).shift)}
+        summary={workdaySummary(workday?.shift ?? null)}
       >
         <WorkdayCard date={date} />
       </CollapsibleCard>

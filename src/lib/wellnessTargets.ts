@@ -1,11 +1,10 @@
 'use client';
 
 import { useLiveQuery } from 'dexie-react-hooks';
-import { getDb } from './db';
 import { WELLNESS_GOAL_MINDFULNESS_MAX } from './mindfulnessPending';
 import { CARDIO_WEEKLY_TARGET_MIN } from './seed';
-
-const META_KEY = 'wellness:targets:v1';
+import { groupFields, loadSettingGroup, putSettingItems } from './settings';
+import { SETTING_KEYS } from './settingsCarry';
 
 export type WellnessTargets = {
   mindfulnessDailyMin: number;
@@ -44,15 +43,21 @@ export function normalizeWellnessTargets(raw: unknown): WellnessTargets {
 }
 
 export async function loadWellnessTargets(): Promise<WellnessTargets> {
-  const row = await getDb().meta.get(META_KEY);
-  return normalizeWellnessTargets(row?.value);
+  return normalizeWellnessTargets(groupFields(await loadSettingGroup(SETTING_KEYS.wellnessTargets)));
 }
 
 export async function saveWellnessTargets(targets: WellnessTargets) {
   const next = normalizeWellnessTargets(targets);
-  await getDb().meta.put({ key: META_KEY, value: next });
+  const current = await loadWellnessTargets();
+  // Only what changed, so a target edited on another device survives.
+  await putSettingItems(
+    SETTING_KEYS.wellnessTargets,
+    Object.fromEntries(
+      Object.entries(next).filter(([field, value]) => current[field as keyof WellnessTargets] !== value),
+    ),
+  );
 }
 
 export function useWellnessTargets(): WellnessTargets | undefined {
-  return useLiveQuery(async () => normalizeWellnessTargets((await getDb().meta.get(META_KEY))?.value), []);
+  return useLiveQuery(loadWellnessTargets, []);
 }

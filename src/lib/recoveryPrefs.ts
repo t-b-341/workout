@@ -1,8 +1,9 @@
 'use client';
 
 import { useLiveQuery } from 'dexie-react-hooks';
-import { getDb } from './db';
 import { kcalFromMacros } from './macros';
+import { groupFields, loadSettingGroup, putSettingItems } from './settings';
+import { SETTING_KEYS } from './settingsCarry';
 
 /** US fluid ounces → milliliters (nutrition labels / gallon water). */
 export const ML_PER_US_FLOZ = 29.5735295625;
@@ -47,12 +48,10 @@ export const DEFAULT_RECOVERY_PREFS: RecoveryPrefs = {
   },
 };
 
-const META_KEY = 'recovery:prefs';
-
 /** US fl oz; largest “bottle” quick-refill option (128 = 1 gal). */
 export const BOTTLE_REFILL_OZ_MAX = 128;
 
-/** Normalize stored meta (or missing row) into prefs. Exported for tests. */
+/** Normalize the stored setting (or a missing one) into prefs. Exported for tests. */
 export function normalizeRecoveryPrefsValue(v: unknown): RecoveryPrefs {
   const partial = v as Partial<RecoveryPrefs> | undefined;
   if (!partial || typeof partial !== 'object') return { ...DEFAULT_RECOVERY_PREFS };
@@ -70,32 +69,19 @@ export function normalizeRecoveryPrefsValue(v: unknown): RecoveryPrefs {
 }
 
 export async function loadRecoveryPrefs(): Promise<RecoveryPrefs> {
-  const row = await getDb().meta.get(META_KEY);
-  return normalizeRecoveryPrefsValue(row?.value);
+  return normalizeRecoveryPrefsValue(groupFields(await loadSettingGroup(SETTING_KEYS.recoveryPrefs)));
 }
 
-export async function saveRecoveryPrefs(p: RecoveryPrefs) {
-  await getDb().meta.put({ key: META_KEY, value: p });
-}
-
+/** Writes only the fields in `patch`, so a change to another field on another device survives. */
 export async function patchRecoveryPrefs(patch: Partial<RecoveryPrefs>) {
-  const cur = await loadRecoveryPrefs();
-  await saveRecoveryPrefs({
-    ...cur,
-    ...patch,
-    nutritionTargets: {
-      ...cur.nutritionTargets,
-      ...(patch.nutritionTargets ?? {}),
-    },
-  });
+  const fields: Partial<RecoveryPrefs> = { ...patch };
+  if (patch.nutritionTargets) {
+    const cur = await loadRecoveryPrefs();
+    fields.nutritionTargets = { ...cur.nutritionTargets, ...patch.nutritionTargets };
+  }
+  await putSettingItems(SETTING_KEYS.recoveryPrefs, fields);
 }
 
-/**
- * Live prefs from Dexie `meta`. Uses `where('key')` so updates re-render when
- * `patchRecoveryPrefs` / bottle size changes (async `meta.get` alone does not
- * subscribe reliably in dexie-react-hooks).
- */
 export function useRecoveryPrefs(): RecoveryPrefs {
-  const row = useLiveQuery(() => getDb().meta.where('key').equals(META_KEY).first());
-  return normalizeRecoveryPrefsValue(row?.value);
+  return useLiveQuery(loadRecoveryPrefs, []) ?? normalizeRecoveryPrefsValue(undefined);
 }

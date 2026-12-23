@@ -10,6 +10,7 @@ import { fromRemote, toRemote } from './syncCodec';
 import { clearFlushFailures, recordFlushFailures, recordSyncError } from './syncDiagnostics';
 import { fetchAllPages } from './syncPaging';
 import { planFullPull } from './syncReconcile';
+import { isCarriedSettingId, serverSettingWins } from './settingsCarry';
 import type {
   BodyMeasurementLog,
   BodyReadinessLog,
@@ -45,6 +46,7 @@ import type {
   QuickLoadout,
   QueuedWorkout,
   OverwhelmEpisode,
+  UserSetting,
 } from './types';
 
 export type RemoteTable = DirtyRow['table'];
@@ -167,6 +169,7 @@ const USER_SCOPED_ID_TABLES: ReadonlySet<RemoteTable> = new Set<RemoteTable>([
   'block_templates',
   'phase_goals',
   'day_notes',
+  'user_settings',
 ]);
 
 /**
@@ -207,6 +210,7 @@ const FLUSH_TABLE_TIER: Record<RemoteTable, number> = {
   overwhelm_episodes: 0,
   day_notes: 3,
   workout_queue: 0,
+  user_settings: 0,
   pullup_logs: 0,
   phase_goals: 1,
   block_templates: 1,
@@ -286,13 +290,16 @@ const TABLE_TO_LOCAL: Record<SyncPullTable, keyof ReturnType<typeof getDb> & str
   overwhelm_episodes: 'overwhelm_episodes',
   day_notes: 'day_notes',
   workout_queue: 'workout_queue',
+  user_settings: 'user_settings',
 };
 
 /**
  * Tables synced via watermark pull and realtime subscription.
- * hrv_logs → readiness_logs; workday_logs → Dexie meta only.
+ * hrv_logs → readiness_logs; workday shifts → user_settings.
  */
 const ALL_TABLES: SyncPullTable[] = [
+  // First: they change what every screen shows, and a full pull can take seconds on Safari.
+  'user_settings',
   'templates',
   'prescriptions',
   'lifts',
@@ -434,6 +441,27 @@ async function mirrorDelete(table: SyncPullTable, id: string) {
   await localTable.delete(localId);
 }
 
+/**
+ * Unlike other tables, a pull must not blindly replace a setting whose upload
+ * is still waiting (toggled offline): the later edit wins.
+ */
+async function mergeServerSettings(rows: UserSetting[]) {
+  const db = getDb();
+  await db.transaction('rw', db.user_settings, db.dirty, async () => {
+    const waiting = await db.dirty.where('table').equals('user_settings').toArray();
+    const waitingById = new Map(waiting.map((item) => [item.rowId, item.id]));
+    for (const row of rows) {
+      const dirtyId = waitingById.get(row.id);
+      if (dirtyId) {
+        const local = await db.user_settings.get(row.id);
+        if (local && !serverSettingWins(local, row)) continue;
+        await db.dirty.delete(dirtyId);
+      }
+      await db.user_settings.put(row);
+    }
+  });
+}
+
 async function persistRows(table: SyncPullTable, rows: RowPayload[]) {
   const db = getDb();
   // Strip the user-scoped id prefix before persisting so local lookups
@@ -509,6 +537,9 @@ async function persistRows(table: SyncPullTable, rows: RowPayload[]) {
     case 'workout_queue':
       await db.workout_queue.bulkPut(rows.map((r) => fromRemote<QueuedWorkout>(r)));
       return;
+    case 'user_settings':
+      await mergeServerSettings(rows.map((r) => fromRemote<UserSetting>(r)));
+      return;
     case 'caffeine_logs':
       await db.caffeine_logs.bulkPut(rows.map((r) => fromRemote<CaffeineLog>(r)));
       return;
@@ -582,6 +613,7 @@ export async function pullAll(opts: { full?: boolean } = {}) {
   for (const table of ALL_TABLES) {
     try {
       const watermark = opts.full ? null : await getWatermark(table);
+      const askedAt = uploadCount;
       const { rows, error } = await fetchAllPages(async (from, to) => {
         let q = supabase.from(table).select('*');
         if (watermark) q = q.gt('updated_at', watermark);
@@ -609,8 +641,8 @@ export async function pullAll(opts: { full?: boolean } = {}) {
         pullErrors.push({ table, error });
         continue;
       }
-      if (opts.full && !watermark) {
-        await reconcileFullPull(table, rows);
+      if (opts.full) {
+        await reconcileFullPull(table, rows, askedAt);
       } else if (rows.length > 0) {
         await persistRows(table, rows);
       }
@@ -640,42 +672,51 @@ export async function pullAll(opts: { full?: boolean } = {}) {
   // loads in a degraded state and syncs on next attempt.
 }
 
+/** Uploads so far in this tab, and the number of each row's latest one, keyed like `dirty`. */
+let uploadCount = 0;
+const lastUpload = new Map<string, number>();
+
 /**
- * Full pull: drop local rows the server no longer has, but keep dirty
- * upserts and do not let the server overwrite a pending local change.
- * Delete + persist for this table share one Dexie transaction.
+ * Full pull: drop local rows the server no longer has. A row changed here
+ * meanwhile is left alone, whether its change is still queued or was uploaded
+ * after the server was asked (`askedAt`), since the response is older than it.
+ * Reading the queue, delete and persist share one Dexie transaction.
  */
-async function reconcileFullPull(table: SyncPullTable, rows: RowPayload[]) {
+async function reconcileFullPull(table: SyncPullTable, rows: RowPayload[], askedAt: number) {
   const db = getDb();
   const localTable = db[TABLE_TO_LOCAL[table]] as Table;
-  const dirty = await db.dirty.toArray();
-  const dirtyUpsertIds: string[] = [];
-  const dirtyDeleteIds: string[] = [];
-  for (const item of dirty) {
-    if (item.table !== table) continue;
-    if (item.op === 'delete') dirtyDeleteIds.push(item.rowId);
-    else dirtyUpsertIds.push(item.rowId);
-  }
+  const uploadedSince = (id: string) => (lastUpload.get(`${table}:${id}`) ?? 0) > askedAt;
 
-  const keys = await localTable.toCollection().primaryKeys();
-  const localIds = keys.filter((id): id is string => typeof id === 'string');
-  const remoteLocalIds: string[] = [];
-  for (const row of rows) {
-    if (typeof row.id === 'string') remoteLocalIds.push(localIdFor(table, row.id));
+  // Settings merge by edit time and are never deleted, so a row the server lacks isn't uploaded yet.
+  if (table === 'user_settings') {
+    const current = rows.filter((row) => !uploadedSince(localIdFor(table, String(row.id))));
+    if (current.length > 0) await persistRows(table, current);
+    return;
   }
-  const plan = planFullPull({
-    localIds,
-    remoteLocalIds,
-    dirtyUpsertIds,
-    dirtyDeleteIds,
-  });
-  const skip = new Set(plan.skipRemoteLocalIds);
-  const rowsToPersist = rows.filter((row) => {
-    if (typeof row.id !== 'string') return true;
-    return !skip.has(localIdFor(table, row.id));
-  });
+  // Nothing to delete or store. Skip the lock on `dirty`: every save waits for it.
+  if (rows.length === 0 && (await localTable.count()) === 0) return;
 
-  await db.transaction('rw', localTable, async () => {
+  await db.transaction('rw', localTable, db.dirty, async () => {
+    const keys = await localTable.toCollection().primaryKeys();
+    const localIds = keys.filter((id): id is string => typeof id === 'string');
+    const remoteLocalIds = rows
+      .filter((row) => typeof row.id === 'string')
+      .map((row) => localIdFor(table, row.id as string));
+    const queued = await db.dirty.where('table').equals(table).toArray();
+    const plan = planFullPull({
+      localIds,
+      remoteLocalIds,
+      dirtyUpsertIds: [
+        ...queued.filter((item) => item.op === 'upsert').map((item) => item.rowId),
+        ...[...localIds, ...remoteLocalIds].filter(uploadedSince),
+      ],
+      dirtyDeleteIds: queued.filter((item) => item.op === 'delete').map((item) => item.rowId),
+    });
+    const skip = new Set(plan.skipRemoteLocalIds);
+    const rowsToPersist = rows.filter((row) => {
+      if (typeof row.id !== 'string') return true;
+      return !skip.has(localIdFor(table, row.id));
+    });
     if (plan.deleteLocalIds.length > 0) {
       await localTable.bulkDelete(plan.deleteLocalIds);
     }
@@ -748,7 +789,13 @@ export async function flushDirty() {
     }
 
     if (pushed) {
-      await db.dirty.delete(item.id);
+      lastUpload.set(item.id, ++uploadCount);
+      // Keep the entry if the row changed again while this upload was running.
+      await db.dirty
+        .where('id')
+        .equals(item.id)
+        .and((current) => current.enqueuedAt === item.enqueuedAt)
+        .delete();
     }
   }
 
@@ -832,7 +879,10 @@ async function pushOne(item: DirtyRow, authUserId: string | null): Promise<Error
   ) {
     payload.session_log_id = remoteIdFor('session_logs', payload.session_log_id, authUserId);
   }
-  const { error } = await supabase.from(item.table).upsert(payload);
+  const { error } = await supabase.from(item.table).upsert(payload, {
+    // The first phone (or PC) to upload its old settings keeps that slot.
+    ignoreDuplicates: item.table === 'user_settings' && isCarriedSettingId(item.rowId),
+  });
   if (error) {
     recordSyncError({
       phase: 'push',
@@ -899,10 +949,12 @@ export async function localUpsert<T extends { id: string }>(
   const authUserId = await getAuthUserId();
   const rowWithUser = withUserIdLocal(row, authUserId);
   const db = getDb();
-  const localTable = db[TABLE_TO_LOCAL[table]];
-  // @ts-expect-error dynamic table access
-  await localTable.put(rowWithUser);
-  if (!opts.skipDirty) await enqueueDirty(table, rowWithUser.id, 'upsert');
+  const localTable = db[TABLE_TO_LOCAL[table]] as Table;
+  // Together, so a full pull never sees the row without its queue entry and drops it.
+  await db.transaction('rw', localTable, db.dirty, async () => {
+    await localTable.put(rowWithUser);
+    if (!opts.skipDirty) await enqueueDirty(table, rowWithUser.id, 'upsert');
+  });
 }
 
 export async function localDelete(
@@ -911,12 +963,14 @@ export async function localDelete(
   opts: LocalWriteOpts = {},
 ) {
   const db = getDb();
-  const localTable = db[TABLE_TO_LOCAL[table]];
-  // @ts-expect-error dynamic table access
-  const row = await localTable.get(id);
-  // @ts-expect-error dynamic table access
-  await localTable.delete(id);
-  if (!opts.skipDirty) await enqueueDirty(table, id, 'delete');
+  const localTable = db[TABLE_TO_LOCAL[table]] as Table;
+  // Together, so a full pull never puts the row back before its delete is queued.
+  const row = await db.transaction('rw', localTable, db.dirty, async () => {
+    const stored = await localTable.get(id);
+    await localTable.delete(id);
+    if (!opts.skipDirty) await enqueueDirty(table, id, 'delete');
+    return stored;
+  });
 
   const label = opts.undoLabel?.trim();
   if (label && row && !opts.skipDirty) {

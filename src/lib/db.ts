@@ -37,8 +37,10 @@ import type {
   OverwhelmEpisode,
   DayNote,
   QueuedWorkout,
+  UserSetting,
 } from './types';
 import { LEGACY_DAY_NOTES_META_PREFIX, legacyDayNotesFromMeta } from './dayNotesMigration';
+import { carriedSettingsFromMeta, currentDeviceKind, isSyncedSettingKey } from './settingsCarry';
 
 export type DirtyRow = {
   id: string;
@@ -75,7 +77,8 @@ export type DirtyRow = {
     | 'quick_loadouts'
     | 'overwhelm_episodes'
     | 'day_notes'
-    | 'workout_queue';
+    | 'workout_queue'
+    | 'user_settings';
   rowId: string;
   op: 'upsert' | 'delete';
   /** Server time when last enqueued (for ordering). */
@@ -117,6 +120,7 @@ export class WorkoutDB extends Dexie {
   overwhelm_episodes!: Table<OverwhelmEpisode, string>;
   day_notes!: Table<DayNote, string>;
   workout_queue!: Table<QueuedWorkout, string>;
+  user_settings!: Table<UserSetting, string>;
   dirty!: Table<DirtyRow, string>;
   meta!: Table<{ key: string; value: unknown }, string>;
 
@@ -906,10 +910,29 @@ export class WorkoutDB extends Dexie {
     this.version(41).stores({
       workout_queue: 'id, userId, sortOrder, updatedAt',
     });
+    // v42 — task 014: settings moved out of `meta` so they sync.
+    this.version(42).stores({
+      user_settings: 'id',
+    }).upgrade(async (tx) => {
+      const db = tx as unknown as WorkoutDB;
+      const legacy = (await db.meta.toArray()).filter((row) => isSyncedSettingKey(row.key));
+      const carried = carriedSettingsFromMeta(legacy, currentDeviceKind(), new Date().toISOString());
+      await db.user_settings.bulkPut(carried);
+      await db.dirty.bulkPut(
+        carried.map((row) => ({
+          id: `user_settings:${row.id}`,
+          table: 'user_settings' as const,
+          rowId: row.id,
+          op: 'upsert' as const,
+          enqueuedAt: Date.now(),
+        })),
+      );
+      await db.meta.bulkDelete(legacy.map((row) => row.key));
+    });
   }
 }
 
-export const SCHEMA_VERSION = 41;
+export const SCHEMA_VERSION = 42;
 
 let _db: WorkoutDB | null = null;
 let _dbUserId: string | null = null;
