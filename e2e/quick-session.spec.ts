@@ -1,11 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectPageErrors, countDexieRows, expectNoHorizontalOverflow, installFixedClock, openMore, signIn } from './helpers';
+import { collectPageErrors, countDexieRows, expectNoHorizontalOverflow, installFixedClock, quickSessionButton, signIn } from './helpers';
 import { LIFTS } from '../src/lib/seed';
 
 async function openQuickSession(page: Page) {
   await page.goto('/');
-  await openMore(page);
-  await page.getByRole('button', { name: /Quick Session/ }).click();
+  await quickSessionButton(page).click();
 }
 
 test.describe('quick session', () => {

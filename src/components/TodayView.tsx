@@ -332,6 +332,11 @@ export function TodayView() {
       <SyncStatusBar />
       <TodayEntryButtons
         onCheckIn={() => setCheckinSheet('checkin')}
+        onQuickSession={
+          !session.startedAt && !session.completedAt && (hidePrescribed || !sundayGateActive)
+            ? () => setQuickMode(true)
+            : null
+        }
         onTrain={() => {
           if (needsReadiness && !hidePrescribed) setCheckinSheet('train');
           else document.getElementById('today-workout')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -606,40 +611,28 @@ export function TodayView() {
             />
           )}
 
-          {!session.startedAt && !session.completedAt && (hidePrescribed || !sundayGateActive) && (
+          {!hidePrescribed && !session.startedAt && !session.completedAt && !sundayGateActive && (
             <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
-              {!hidePrescribed && (
-                <>
-                  <div className="text-xs text-zinc-500 uppercase tracking-wider">Today&apos;s workout</div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {sortTemplatesProgramOrder(programTemplates).map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => {
-                          setChosenTemplateId(t.id);
-                          writeTodayPlanPreference({ date: todayIso(), templateId: t.id });
-                        }}
-                        className={`py-2.5 px-3 rounded-xl text-sm font-medium border ${
-                          activeId === t.id
-                            ? 'bg-amber-500/15 border-amber-500/50 text-amber-100'
-                            : 'bg-zinc-950 border-zinc-800 text-zinc-300'
-                        }`}
-                      >
-                        {t.id}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="border-t border-zinc-800 pt-3" />
-                </>
-              )}
-              <button
-                type="button"
-                onClick={() => setQuickMode(true)}
-                className="w-full py-3 rounded-xl bg-zinc-800 border border-zinc-700 text-zinc-300 text-sm"
-              >
-                ⚡ Quick Session — singles &amp; doubles
-              </button>
+              <div className="text-xs text-zinc-500 uppercase tracking-wider">Today&apos;s workout</div>
+              <div className="grid grid-cols-3 gap-2">
+                {sortTemplatesProgramOrder(programTemplates).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setChosenTemplateId(t.id);
+                      writeTodayPlanPreference({ date: todayIso(), templateId: t.id });
+                    }}
+                    className={`py-2.5 px-3 rounded-xl text-sm font-medium border ${
+                      activeId === t.id
+                        ? 'bg-amber-500/15 border-amber-500/50 text-amber-100'
+                        : 'bg-zinc-950 border-zinc-800 text-zinc-300'
+                    }`}
+                  >
+                    {t.id}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
