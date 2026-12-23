@@ -20,6 +20,7 @@ Append new rows; don't edit old ones.
 | 2026-12-23 | Overwhelm contacts stay on each device for now | They are other people's details, and Tristian hasn't chosen to upload them (task 014) |
 | 2026-12-23 | Synced settings are switched off, never deleted | A pull only sees changed rows, so another device would miss a delete (task 014) |
 | 2026-12-23 | A full pull leaves alone any row that is queued, or was uploaded after it asked the server, in every table | The server's answer is older than that change; it could drop a new row or bring back a deleted one (task 014) |
+| 2026-12-23 | Quick Session sits beside Check in at the top of Today, not inside More | Tristian wants both one tap away; side by side adds no height, so Start workout stays above the nav (task 016) |
 
 ## Automation readiness
 

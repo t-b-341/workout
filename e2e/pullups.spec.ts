@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { collectPageErrors, installFixedClock, openMore, signIn } from './helpers';
+import { collectPageErrors, installFixedClock, openMore, quickSessionButton, signIn } from './helpers';
 
 test.describe('pull-ups', () => {
   test.describe.configure({ timeout: 90_000 });
@@ -28,8 +28,7 @@ test.describe('pull-ups', () => {
   test('pull-ups can be added to a Quick/Custom workout and logged', async ({ page }) => {
     const errors = collectPageErrors(page);
     await page.goto('/');
-    await openMore(page);
-    await page.getByRole('button', { name: /Quick Session/ }).click();
+    await quickSessionButton(page).click();
     await page.getByRole('button', { name: /^Quick\/Custom/ }).click();
     await page.getByRole('button', { name: /^OHP/ }).click();
     const add = page.getByRole('button', { name: '+ Pull-ups', exact: true });
@@ -50,8 +49,7 @@ test.describe('pull-ups', () => {
 
   test('Quick/Custom has a pull-ups preset', async ({ page }) => {
     await page.goto('/');
-    await openMore(page);
-    await page.getByRole('button', { name: /Quick Session/ }).click();
+    await quickSessionButton(page).click();
     await page.getByRole('button', { name: /^Quick\/Custom/ }).click();
     await page.getByRole('button', { name: /^Pull-ups/ }).click();
     await expect(page.getByText('P1 (Bodyweight)', { exact: true })).toBeVisible();

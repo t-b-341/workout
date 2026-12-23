@@ -10,6 +10,7 @@ import {
   fixedNowPlusDays,
   installFixedClock,
   openMore,
+  quickSessionButton,
   signIn,
   skipReadiness,
   trainButton,
@@ -396,6 +397,7 @@ test.describe('signed-in app', () => {
     await page.goto('/');
 
     await expectTappableWithoutScrolling(page, page.getByRole('button', { name: 'Check in', exact: true }), 'Check in');
+    await expectTappableWithoutScrolling(page, quickSessionButton(page), 'Quick Session');
     await expectTappableWithoutScrolling(page, trainButton(page), 'Train');
     await openMore(page);
 
@@ -465,6 +467,7 @@ test.describe('signed-in app', () => {
       await page.evaluate(() => document.fonts.ready);
       const checkIn = page.getByRole('button', { name: 'Check in', exact: true });
       await expectTappableWithoutScrolling(page, checkIn, 'Check in');
+      await expectTappableWithoutScrolling(page, quickSessionButton(page), 'Quick Session');
       await expectTappableWithoutScrolling(page, trainButton(page), 'Train');
 
       await skipReadiness(page);
@@ -485,7 +488,7 @@ test.describe('signed-in app', () => {
     await page.goto('/');
     await openMore(page);
     await expect(page.getByRole('heading', { name: 'Sunday — Optional' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Quick Session/ })).toBeVisible();
+    await expect(quickSessionButton(page)).toBeVisible();
     await expect(trainButton(page)).toBeVisible();
     await skipReadiness(page);
 
@@ -500,7 +503,7 @@ test.describe('signed-in app', () => {
     const openBox = await openMonday.boundingBox();
     expect(openBox?.height ?? 0).toBeGreaterThanOrEqual(44);
     await expect(page.getByRole('button', { name: 'Start workout' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /Quick Session/ })).toHaveCount(0);
+    await expect(quickSessionButton(page)).toHaveCount(0);
     expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
   });
 
@@ -715,7 +718,7 @@ test.describe('signed-in app', () => {
     await expect(page.getByText("Today's workout")).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Check in', exact: true })).toBeVisible();
     await expect(trainButton(page)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /Quick Session/ })).toBeVisible();
+    await expect(quickSessionButton(page)).toBeVisible();
 
     await page.getByRole('link', { name: 'Settings' }).click();
     await page.getByRole('button', { name: 'Show prescribed sessions on Today' }).click();

@@ -1,13 +1,16 @@
 'use client';
 
-/** Today's two entry points (task 006): Check in (mood) and Train, plus a one-line status. */
+/** Today's entry points: Check in (mood) and Quick Session side by side, then Train (tasks 006, 016), plus a one-line status. */
 export function TodayEntryButtons({
   onCheckIn,
+  onQuickSession,
   onTrain,
   trainLabel,
   statusLine,
 }: {
   onCheckIn: () => void;
+  /** null hides Quick Session (e.g. while today's workout is under way). */
+  onQuickSession: (() => void) | null;
   onTrain: () => void;
   /** null hides Train (e.g. when the prescribed workout is hidden in settings). */
   trainLabel: string | null;
@@ -15,13 +18,24 @@ export function TodayEntryButtons({
 }) {
   return (
     <div className="space-y-2" data-testid="today-entry">
-      <button
-        type="button"
-        onClick={onCheckIn}
-        className="w-full h-14 rounded-2xl bg-zinc-800 border border-zinc-700 text-zinc-100 text-base font-semibold"
-      >
-        Check in
-      </button>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={onCheckIn}
+          className="flex-1 min-w-0 h-14 rounded-2xl bg-zinc-800 border border-zinc-700 text-zinc-100 text-base font-semibold"
+        >
+          Check in
+        </button>
+        {onQuickSession && (
+          <button
+            type="button"
+            onClick={onQuickSession}
+            className="flex-1 min-w-0 h-14 rounded-2xl bg-zinc-800 border border-zinc-700 text-zinc-100 text-base font-semibold"
+          >
+            Quick Session
+          </button>
+        )}
+      </div>
       {trainLabel && (
         <button
           type="button"

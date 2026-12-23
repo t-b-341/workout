@@ -124,6 +124,11 @@ export async function skipReadiness(page: Page) {
   }).toPass({ timeout: 20_000 });
 }
 
+/** Quick Session's own button, beside Check in at the top of Today (task 016). */
+export function quickSessionButton(page: Page) {
+  return page.getByTestId('today-entry').getByRole('button', { name: 'Quick Session', exact: true });
+}
+
 /** Expand "More" on Today (plan, prompts, trackers). It stays open across reloads. */
 export async function openMore(page: Page) {
   const more = page.getByRole('button', { name: /^More · / });
