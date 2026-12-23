@@ -2,7 +2,7 @@
 
 This document describes **fields and concepts the app already stores or displays** that **do not currently drive automatic training decisions** (loads, volume, progression, or session mode)—or only do so partially. It is meant for developers and power users who want to know what could be wired up later versus what already affects the “muscle” of the app.
 
-**Related:** automated progression lives in `src/lib/progression.ts` (`decideProgression`). Session display scaling (light/deload) is applied in `src/components/TodayView.tsx` via `applySessionMode` / `effort.ts`. Recovery scoring is in `src/lib/recovery.ts` (`buildRecoveryScore`, `readinessScore`, etc.).
+**Related:** automated progression lives in `src/lib/progression.ts` (`decideProgression`). Since task 010 it is **off by default**: it only changes weights when Settings → *Raise weights automatically* is on (`getAutoRaise` in `todayPrefs.ts`, per device). The Road ahead card (`roadAhead.ts`) is a read-only estimate and never changes a weight. Session display scaling (light/deload) is applied in `src/components/TodayView.tsx` via `applySessionMode` / `effort.ts`. Recovery scoring is in `src/lib/recovery.ts` (`buildRecoveryScore`, `readinessScore`, etc.).
 
 ### Cursor-assisted difficulty (how hard to automate *with Cursor*)
 
