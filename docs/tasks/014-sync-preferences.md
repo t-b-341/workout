@@ -50,8 +50,8 @@ Ready for review
 
 ## Review notes
 
-- **Apply the migration before merging.** Without the table, settings still save on the device but the app reports failed uploads.
-- The migration has not been run anywhere yet. The unit tests model the `guard_edit` rule; they don't run the SQL.
+- The migration was applied to production on 2026-12-23 and recorded as `20261223071731`, so the file uses that name.
+- Its rules were checked there in a transaction that was rolled back: a newer edit wins, an older one is dropped, a future date is cut to now, the first carried row stays, and one user can't read or write another's settings. The unit tests only model these rules.
 - Settings are pulled first. Last in line, they reached the screen 4–6 seconds after opening the app on Safari.
 - If two PCs (or two phones, or Safari and the installed app) have old settings, the first to sync keeps that slot.
 - `flushDirty` keeps a queue entry if its row changed again during the upload, for every table.
