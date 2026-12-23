@@ -1,4 +1,4 @@
-import { QUICK_DEFAULT_LIFT_IDS } from './seed';
+import { LIFTS, QUICK_DEFAULT_LIFT_IDS } from './seed';
 import { mostRecentWorkingWeight } from './stats';
 import { localDelete, localUpsert } from './sync';
 import type {
@@ -6,6 +6,7 @@ import type {
   Prescription,
   QuickLoadout,
   QuickSessionTier,
+  RepUnit,
   SessionLog,
   SetLog,
 } from './types';
@@ -44,6 +45,9 @@ export const TIER_DEFAULTS: Record<QuickSessionTier, { sets: number; repMin: num
   full:    { sets: QUICK_SETS, repMin: QUICK_REP_MIN, repMax: QUICK_REP_MAX },
 };
 
+/** Starting duration for exercises counted in seconds or minutes, where 1-2 "reps" makes no sense. */
+const TIMED_DEFAULTS: Partial<Record<RepUnit, number>> = { seconds: 30, minutes: 20 };
+
 export const OLYMPIC_LIFT_IDS = new Set<string>([
   'sn','cj','cl','jk','power_snatch','muscle_snatch','hang_snatch','drop_snatch',
   'snatch_balance','oh_squat','power_clean','muscle_clean','hang_clean',
@@ -71,8 +75,10 @@ export function buildQuickPrescriptions(
     const recent = mostRecentWorkingWeight(liftId, allSets, allSessions);
     const weight = recent ?? prescriptionFallback.get(liftId) ?? 0;
     const olympic = OLYMPIC_LIFT_IDS.has(liftId);
-    const repMin = olympic ? 1 : defaults.repMin;
-    const repMax = olympic ? 3 : defaults.repMax;
+    const repUnit = LIFTS.find((l) => l.id === liftId)?.repUnit ?? 'reps';
+    const timed = TIMED_DEFAULTS[repUnit];
+    const repMin = timed ?? (olympic ? 1 : defaults.repMin);
+    const repMax = timed ?? (olympic ? 3 : defaults.repMax);
     return {
       // Logged sets are matched by this id, so a repeated lift needs its own.
       id: nth === 1 ? `quick-${liftId}` : `quick-${liftId}-${nth}`,
@@ -83,7 +89,11 @@ export function buildQuickPrescriptions(
       sets: defaults.sets,
       repMin,
       repMax,
-      notes: olympic ? 'Quick session — singles to triples' : 'Quick session — singles or doubles',
+      notes: timed
+        ? 'Quick session'
+        : olympic
+          ? 'Quick session — singles to triples'
+          : 'Quick session — singles or doubles',
     };
   });
 }
@@ -144,56 +154,6 @@ export const QUICK_PRESETS: QuickPreset[] = [
   { label: 'Clean Complex — Clean + Front Squat + Jerk', tier: 'top_set', liftIds: ['cl', 'front_squat', 'jk'] },
   { label: 'Snatch Complex — Power SN + OHSQ + Snatch', tier: 'top_set', liftIds: ['power_snatch', 'oh_squat', 'sn'] },
 ];
-
-// Movement families — variant picker shows only family members for that lift.
-// Falls back to full QUICK_SWAP_LIFT_IDS list for lifts not in any family.
-export const MOVEMENT_FAMILIES: Record<string, string[]> = {
-  // Bench family
-  bp:        ['bp', 'bp_paused', 'wgbp', 'cgbp'],
-  bp_paused: ['bp', 'bp_paused', 'wgbp', 'cgbp'],
-  wgbp:      ['bp', 'bp_paused', 'wgbp', 'cgbp'],
-  cgbp:      ['bp', 'bp_paused', 'wgbp', 'cgbp'],
-  // Press family
-  ohp:       ['ohp', 'pp', 'wgohp', 'btn_press'],
-  pp:        ['ohp', 'pp', 'wgohp', 'btn_press'],
-  wgohp:     ['ohp', 'pp', 'wgohp', 'btn_press'],
-  btn_press: ['ohp', 'pp', 'wgohp', 'btn_press'],
-  // Squat family
-  back_squat:   ['back_squat', 'pause_squat', 'front_squat', 'bss'],
-  pause_squat:  ['back_squat', 'pause_squat', 'front_squat', 'bss'],
-  front_squat:  ['back_squat', 'pause_squat', 'front_squat', 'bss'],
-  bss:          ['back_squat', 'pause_squat', 'front_squat', 'bss'],
-  // Hinge family
-  dl:          ['dl', 'deficit_dl', 'rdl'],
-  deficit_dl:  ['dl', 'deficit_dl', 'rdl'],
-  rdl:         ['dl', 'deficit_dl', 'rdl'],
-  // Row family
-  bbr:          ['bbr', 'pendlay_row', 'deficit_bbr'],
-  pendlay_row:  ['bbr', 'pendlay_row', 'deficit_bbr'],
-  deficit_bbr:  ['bbr', 'pendlay_row', 'deficit_bbr'],
-  // Snatch family — competition lift + teaching progressions
-  sn:             ['sn', 'snatch_pull', 'power_snatch', 'hang_snatch', 'muscle_snatch', 'drop_snatch', 'snatch_balance', 'oh_squat'],
-  power_snatch:   ['sn', 'snatch_pull', 'power_snatch', 'hang_snatch', 'muscle_snatch', 'drop_snatch', 'snatch_balance', 'oh_squat'],
-  hang_snatch:    ['sn', 'snatch_pull', 'power_snatch', 'hang_snatch', 'muscle_snatch', 'drop_snatch', 'snatch_balance', 'oh_squat'],
-  muscle_snatch:  ['sn', 'snatch_pull', 'power_snatch', 'hang_snatch', 'muscle_snatch', 'drop_snatch', 'snatch_balance', 'oh_squat'],
-  drop_snatch:    ['sn', 'snatch_pull', 'power_snatch', 'hang_snatch', 'muscle_snatch', 'drop_snatch', 'snatch_balance', 'oh_squat'],
-  snatch_balance: ['sn', 'snatch_pull', 'power_snatch', 'hang_snatch', 'muscle_snatch', 'drop_snatch', 'snatch_balance', 'oh_squat'],
-  oh_squat:       ['sn', 'snatch_pull', 'power_snatch', 'hang_snatch', 'muscle_snatch', 'drop_snatch', 'snatch_balance', 'oh_squat'],
-  snatch_pull:    ['sn', 'snatch_pull', 'power_snatch', 'hang_snatch', 'muscle_snatch', 'drop_snatch', 'snatch_balance', 'oh_squat'],
-  // Clean family
-  cl:             ['cl', 'clean_pull', 'power_clean', 'hang_clean', 'muscle_clean'],
-  power_clean:    ['cl', 'clean_pull', 'power_clean', 'hang_clean', 'muscle_clean'],
-  hang_clean:     ['cl', 'clean_pull', 'power_clean', 'hang_clean', 'muscle_clean'],
-  muscle_clean:   ['cl', 'clean_pull', 'power_clean', 'hang_clean', 'muscle_clean'],
-  clean_pull:     ['cl', 'clean_pull', 'power_clean', 'hang_clean', 'muscle_clean'],
-  // Jerk family
-  jk:             ['jk', 'split_jerk', 'push_jerk', 'btn_jerk'],
-  split_jerk:     ['jk', 'split_jerk', 'push_jerk', 'btn_jerk'],
-  push_jerk:      ['jk', 'split_jerk', 'push_jerk', 'btn_jerk'],
-  btn_jerk:       ['jk', 'split_jerk', 'push_jerk', 'btn_jerk'],
-  // Clean and jerk maps to the clean family for variant swapping
-  cj:             ['cj', 'cl', 'power_clean', 'hang_clean'],
-};
 
 export async function saveQuickLoadout(
   loadout: Omit<QuickLoadout, 'updatedAt'>,

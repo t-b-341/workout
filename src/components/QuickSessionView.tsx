@@ -12,7 +12,6 @@ import {
   buildQuickPrescriptions,
   buildComplexPrescriptions,
   deleteQuickLoadout,
-  MOVEMENT_FAMILIES,
   newLoadoutId,
   parseSetScheme,
   QUICK_DEFAULT_LIFT_IDS,
@@ -24,6 +23,7 @@ import {
   TIER_DEFAULTS,
   TIER_NAMES,
 } from '@/lib/quickSession';
+import { movementFamily } from '@/lib/movementFamilies';
 import { useDisabledQuickTiers } from '@/lib/todayPrefs';
 import { useComplexes, complexSummary } from '@/lib/complexes';
 import { liftForSnap, snapWorkingWeight } from '@/lib/progression';
@@ -46,59 +46,10 @@ import type {
   SessionLabelType,
   SessionLog,
 } from '@/lib/types';
+import { ExercisePickerSheet } from './ExercisePickerSheet';
 import { LiftCard } from './LiftCard';
 import { PageShell } from './PageShell';
 import { WorkoutStopwatchBar } from './WorkoutSessionTimer';
-
-const QUICK_SWAP_LIFT_IDS = [
-  'dl',
-  'back_squat',
-  'bp',
-  'bp_paused',
-  'ohp',
-  'pp',
-  'bbr',
-  'pendlay_row',
-  'deficit_bbr',
-  'rdl',
-  'wgbp',
-  'cgbp',
-  'p1_bw',
-  'p1_eccentric',
-  'front_squat',
-  'btn_press',
-  // Olympic lifts
-  'sn',
-  'cj',
-  'cl',
-  'jk',
-  'snatch_pull',
-  'clean_pull',
-  'power_snatch',
-  'hang_snatch',
-  'muscle_snatch',
-  'drop_snatch',
-  'snatch_balance',
-  'oh_squat',
-  'power_clean',
-  'hang_clean',
-  'muscle_clean',
-  'push_jerk',
-  'split_jerk',
-  'btn_jerk',
-] as const;
-
-/** Family display name per lift id; absent → no family ('Swap'). */
-const FAMILY_LABEL_BY_LIFT: Record<string, string> = {
-  bp: 'Bench', bp_paused: 'Bench', wgbp: 'Bench', cgbp: 'Bench',
-  ohp: 'Press', pp: 'Press', wgohp: 'Press', btn_press: 'Press',
-  back_squat: 'Squat', pause_squat: 'Squat', front_squat: 'Squat', bss: 'Squat',
-  dl: 'Hinge', deficit_dl: 'Hinge', rdl: 'Hinge',
-  bbr: 'Row', pendlay_row: 'Row', deficit_bbr: 'Row',
-  sn: 'Snatch', power_snatch: 'Snatch', hang_snatch: 'Snatch', muscle_snatch: 'Snatch', drop_snatch: 'Snatch', snatch_balance: 'Snatch', oh_squat: 'Snatch', snatch_pull: 'Snatch',
-  cl: 'Clean', power_clean: 'Clean', hang_clean: 'Clean', muscle_clean: 'Clean', clean_pull: 'Clean',
-  cj: 'Clean', jk: 'Jerk', split_jerk: 'Jerk', push_jerk: 'Jerk', btn_jerk: 'Jerk',
-};
 
 const TIER_HEADINGS: Record<QuickSessionTier, string> = {
   coffee: 'Quick/Custom',
@@ -120,15 +71,6 @@ function sessionTypeForTier(tier: QuickSessionTier): SessionLabelType {
   if (tier === 'coffee') return 'coffee';
   if (tier === 'top_set') return 'top_set';
   return 'opportunistic';
-}
-
-function variantLiftIdsFor(liftId: string): readonly string[] {
-  return MOVEMENT_FAMILIES[liftId] ?? QUICK_SWAP_LIFT_IDS;
-}
-
-function variantButtonLabel(liftId: string): string {
-  const family = FAMILY_LABEL_BY_LIFT[liftId];
-  return family ? `${family} ▾` : 'Swap';
 }
 
 type Props = {
@@ -263,39 +205,18 @@ export function QuickSessionView({ onBack }: Props) {
   const displayPrescriptions = useMemo(() => {
     return syntheticPrescriptions.map((p, i) => {
       const scheme = activeComplex ? null : parseSetScheme(schemeText[i] ?? '');
+      const snapLift = liftForSnap(p.liftId);
+      const weight = activeComplex ? complexWeight : (scheme?.weight ?? p.weight);
       return {
         ...p,
         ...(scheme ? { repMin: scheme.reps, repMax: scheme.reps, notes: 'Quick session' } : {}),
         // Typing a scheme writes its set count to setsOverride, so − / + can still adjust it.
         sets: activeComplex ? p.sets : (setsOverride[i] ?? p.sets),
-        weight: snapWorkingWeight(
-          activeComplex ? complexWeight : (scheme?.weight ?? p.weight),
-          liftForSnap(p.liftId),
-        ),
+        // Planks, cardio and the like have no weight to log, whatever was typed.
+        weight: snapLift.loadUnit === 'none' ? 0 : snapWorkingWeight(weight, snapLift),
       };
     });
   }, [syntheticPrescriptions, setsOverride, schemeText, activeComplex, complexWeight]);
-
-  const variantOptions = useMemo(() => {
-    if (variantIndex == null) return [];
-    const currentLiftId = liftIds[variantIndex];
-    if (!currentLiftId) return [];
-    const out: Lift[] = [];
-    for (const id of variantLiftIdsFor(currentLiftId)) {
-      const lift = liftById.get(id);
-      if (lift) out.push(lift);
-    }
-    return out;
-  }, [variantIndex, liftIds, liftById]);
-
-  const addOptions = useMemo(() => {
-    const out: Lift[] = [];
-    for (const id of QUICK_SWAP_LIFT_IDS) {
-      const lift = liftById.get(id);
-      if (lift) out.push(lift);
-    }
-    return out;
-  }, [liftById]);
 
   function changeScheme(index: number, text: string) {
     setSchemeText((prev) => ({ ...prev, [index]: text }));
@@ -786,8 +707,9 @@ export function QuickSessionView({ onBack }: Props) {
                 <div>
                   <div className="font-medium text-zinc-100">{lift.name}</div>
                   <div className="text-sm text-zinc-500 mt-0.5">
-                    {slotSets}×{p.repMin === p.repMax ? p.repMax : `${p.repMin}–${p.repMax}`} @ {snapped}
-                    {lift.loadUnit === 'lb' ? ' lb' : ''}
+                    {slotSets}×{p.repMin === p.repMax ? p.repMax : `${p.repMin}–${p.repMax}`}
+                    {lift.repUnit === 'seconds' ? ' sec' : lift.repUnit === 'minutes' ? ' min' : ''}
+                    {lift.loadUnit !== 'none' && ` @ ${snapped}${lift.loadUnit === 'lb' ? ' lb' : ''}`}
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
@@ -829,7 +751,7 @@ export function QuickSessionView({ onBack }: Props) {
                   autoCorrect="off"
                   value={typed}
                   onChange={(e) => changeScheme(i, e.target.value)}
-                  placeholder="315x8x2"
+                  placeholder={lift.loadUnit === 'none' ? `0x3x${p.repMax}` : '315x8x2'}
                   aria-label={`${lift.name}: weight x sets x reps`}
                   className="w-full h-11 rounded-lg bg-zinc-950 border border-zinc-800 px-3 text-base font-mono text-zinc-100 placeholder:text-zinc-600"
                 />
@@ -843,7 +765,7 @@ export function QuickSessionView({ onBack }: Props) {
                   onClick={() => setVariantIndex(i)}
                   className="flex-1 h-9 px-3 rounded-lg bg-zinc-800 border border-zinc-700 text-sm text-zinc-300"
                 >
-                  {variantButtonLabel(p.liftId)}
+                  {movementFamily(lift)} ▾
                 </button>
                 {liftIds.length < QUICK_MAX_LIFTS && (
                   <button
@@ -960,81 +882,40 @@ export function QuickSessionView({ onBack }: Props) {
       </button>
 
       {variantIndex != null && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:p-4">
-          <button
-            type="button"
-            aria-label="Close"
-            className="absolute inset-0 bg-black/70"
-            onClick={() => setVariantIndex(null)}
-          />
-          <div className="relative w-full max-w-lg rounded-t-3xl sm:rounded-3xl border border-zinc-800 bg-zinc-950 max-h-[70dvh] flex flex-col">
-            <div className="p-4 border-b border-zinc-800 shrink-0">
-              <h3 className="text-lg font-semibold text-zinc-100">Choose variant</h3>
-              <p className="text-xs text-zinc-500 mt-1">Session only — does not change your program.</p>
-            </div>
-            <div className="overflow-y-auto p-2 divide-y divide-zinc-800">
-              {variantOptions.map((lift) => (
-                <button
-                  key={lift.id}
-                  type="button"
-                  onClick={() => {
-                    setLiftIds((prev) => {
-                      const next = [...prev];
-                      next[variantIndex] = lift.id;
-                      return next;
-                    });
-                    setSetsOverride((prev) => {
-                      const next = { ...prev };
-                      delete next[variantIndex];
-                      return next;
-                    });
-                    setSchemeText((prev) => {
-                      const next = { ...prev };
-                      delete next[variantIndex];
-                      return next;
-                    });
-                    setVariantIndex(null);
-                  }}
-                  className="w-full text-left px-3 py-3 text-sm text-zinc-200 hover:bg-zinc-900 rounded-lg"
-                >
-                  {lift.name}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+        <ExercisePickerSheet
+          title="Swap movement"
+          subtitle="Session only — does not change your program."
+          lifts={lifts}
+          currentLift={liftById.get(liftIds[variantIndex])}
+          onPick={(lift) => {
+            setLiftIds((prev) => prev.map((id, i) => (i === variantIndex ? lift.id : id)));
+            setSetsOverride((prev) => {
+              const next = { ...prev };
+              delete next[variantIndex];
+              return next;
+            });
+            setSchemeText((prev) => {
+              const next = { ...prev };
+              delete next[variantIndex];
+              return next;
+            });
+            setVariantIndex(null);
+          }}
+          onClose={() => setVariantIndex(null)}
+        />
       )}
 
       {addingSlot && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:p-4">
-          <button
-            type="button"
-            aria-label="Close"
-            className="absolute inset-0 bg-black/70"
-            onClick={() => setAddingSlot(false)}
-          />
-          <div className="relative w-full max-w-lg rounded-t-3xl sm:rounded-3xl border border-zinc-800 bg-zinc-950 max-h-[70dvh] flex flex-col">
-            <div className="p-4 border-b border-zinc-800 shrink-0">
-              <h3 className="text-lg font-semibold text-zinc-100">Add movement</h3>
-              <p className="text-xs text-zinc-500 mt-1">Appended to the end of your quick session.</p>
-            </div>
-            <div className="overflow-y-auto p-2 divide-y divide-zinc-800">
-              {addOptions.map((lift) => (
-                <button
-                  key={lift.id}
-                  type="button"
-                  onClick={() => {
-                    setLiftIds((prev) => [...prev, lift.id]);
-                    setAddingSlot(false);
-                  }}
-                  className="w-full text-left px-3 py-3 text-sm text-zinc-200 hover:bg-zinc-900 rounded-lg"
-                >
-                  {lift.name}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+        <ExercisePickerSheet
+          title="Add movement"
+          subtitle="Appended to the end of your quick session."
+          lifts={lifts}
+          onPick={(lift) => {
+            setLiftIds((prev) => [...prev, lift.id]);
+            setAddingSlot(false);
+          }}
+          onClose={() => setAddingSlot(false)}
+        />
       )}
     </PageShell>
   );

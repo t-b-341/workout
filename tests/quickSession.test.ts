@@ -28,4 +28,11 @@ describe('buildQuickPrescriptions', () => {
     const ids = buildQuickPrescriptions(['dl', 'bp', 'dl', 'dl'], [], [], new Map(), 'coffee').map((p) => p.id);
     expect(ids).toEqual(['quick-dl', 'quick-bp', 'quick-dl-2', 'quick-dl-3']);
   });
+
+  it('starts timed exercises at a usable duration, not 1-2 seconds or minutes', () => {
+    const [plank, liss, row] = buildQuickPrescriptions(['planks', 'liss', 'ubr'], [], [], new Map(), 'coffee');
+    expect(plank).toMatchObject({ repMin: 30, repMax: 30, notes: 'Quick session' });
+    expect(liss).toMatchObject({ repMin: 20, repMax: 20, notes: 'Quick session' });
+    expect(row).toMatchObject({ repMin: 1, repMax: 2 });
+  });
 });
