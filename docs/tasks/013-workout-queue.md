@@ -30,7 +30,7 @@ Ready for review
 
 ## Review notes
 
-- **Before merging:** apply `supabase/migrations/20261223060000_workout_queue.sql`. Until then the queue works on each device but doesn't sync, and Sync diagnostics (on Program) shows errors for `workout_queue`. Queued workouts upload once the table exists.
+- The migration was applied to production on 2026-12-23 and recorded as `20261223060832`, so the file uses that name.
 - A movement with nothing typed is queued at the weight shown then, even if newer sets are logged before it is started.
 - Leaving a started workout keeps it queued. Sets already logged in it stay logged, as with any quick session.
 - The queue is not in the data export, like saved loadouts.
