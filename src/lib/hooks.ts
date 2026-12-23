@@ -42,6 +42,7 @@ import type {
   BlockTemplate,
   RelationshipCheckin,
   QuickLoadout,
+  QueuedWorkout,
   QuickSessionTier,
 } from './types';
 
@@ -328,6 +329,11 @@ export function useQuickLoadouts(tier?: QuickSessionTier): QuickLoadout[] | unde
     },
     [tier],
   );
+}
+
+/** Queued workouts, next one first. */
+export function useWorkoutQueue(): QueuedWorkout[] | undefined {
+  return useLiveQuery(() => getDb().workout_queue.orderBy('sortOrder').toArray(), []);
 }
 
 export function useNutritionSummaryForDateRange(

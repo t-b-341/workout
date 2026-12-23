@@ -43,6 +43,7 @@ import type {
   NamedMesocycle,
   Complex,
   QuickLoadout,
+  QueuedWorkout,
   OverwhelmEpisode,
 } from './types';
 
@@ -205,6 +206,7 @@ const FLUSH_TABLE_TIER: Record<RemoteTable, number> = {
   quick_loadouts: 0,
   overwhelm_episodes: 0,
   day_notes: 3,
+  workout_queue: 0,
   pullup_logs: 0,
   phase_goals: 1,
   block_templates: 1,
@@ -283,6 +285,7 @@ const TABLE_TO_LOCAL: Record<SyncPullTable, keyof ReturnType<typeof getDb> & str
   quick_loadouts: 'quick_loadouts',
   overwhelm_episodes: 'overwhelm_episodes',
   day_notes: 'day_notes',
+  workout_queue: 'workout_queue',
 };
 
 /**
@@ -323,6 +326,7 @@ const ALL_TABLES: SyncPullTable[] = [
   'quick_loadouts',
   'overwhelm_episodes',
   'day_notes',
+  'workout_queue',
 ];
 
 const WATERMARK_PREFIX = 'sync:watermark:';
@@ -501,6 +505,9 @@ async function persistRows(table: SyncPullTable, rows: RowPayload[]) {
       return;
     case 'day_notes':
       await db.day_notes.bulkPut(rows.map((r) => fromRemote<DayNote>(r)));
+      return;
+    case 'workout_queue':
+      await db.workout_queue.bulkPut(rows.map((r) => fromRemote<QueuedWorkout>(r)));
       return;
     case 'caffeine_logs':
       await db.caffeine_logs.bulkPut(rows.map((r) => fromRemote<CaffeineLog>(r)));

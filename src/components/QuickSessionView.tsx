@@ -1,12 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   useAllSessions,
   useAllSets,
   useLifts,
   usePrescriptions,
   useQuickLoadouts,
+  useWorkoutQueue,
 } from '@/lib/hooks';
 import {
   buildQuickPrescriptions,
@@ -23,6 +24,7 @@ import {
   TIER_DEFAULTS,
   TIER_NAMES,
 } from '@/lib/quickSession';
+import { addToQueue, queuedSetup, removeQueued, schemeSummary, updateQueued } from '@/lib/workoutQueue';
 import { movementFamily } from '@/lib/movementFamilies';
 import { useDisabledQuickTiers } from '@/lib/todayPrefs';
 import { useComplexes, complexSummary } from '@/lib/complexes';
@@ -41,6 +43,8 @@ import type {
   Complex,
   Lift,
   Prescription,
+  QueuedMovement,
+  QueuedWorkout,
   QuickLoadout,
   QuickSessionTier,
   SessionLabelType,
@@ -49,6 +53,7 @@ import type {
 import { ExercisePickerSheet } from './ExercisePickerSheet';
 import { LiftCard } from './LiftCard';
 import { PageShell } from './PageShell';
+import { WorkoutQueueCard } from './WorkoutQueueCard';
 import { WorkoutStopwatchBar } from './WorkoutSessionTimer';
 
 const TIER_HEADINGS: Record<QuickSessionTier, string> = {
@@ -178,6 +183,15 @@ export function QuickSessionView({ onBack }: Props) {
   const [schemeText, setSchemeText] = useState<Record<number, string>>({});
   const [extraSets, setExtraSets] = useState<Record<string, number>>({});
 
+  const queue = useWorkoutQueue();
+  /** Numbers a queued workout was saved with, by position. They replace the defaults. */
+  const [queuedMovements, setQueuedMovements] = useState<Record<number, QueuedMovement>>({});
+  const [queueLabel, setQueueLabel] = useState('');
+  const [editingQueuedId, setEditingQueuedId] = useState<string | null>(null);
+  /** The queued workout being done now. It leaves the queue on Finish, so backing out keeps it. */
+  const [startedQueuedId, setStartedQueuedId] = useState<string | null>(null);
+  const busy = useRef(false);
+
   const prescriptionFallback = useMemo(() => {
     const m = new Map<string, number>();
     for (const p of allPrescriptions ?? []) {
@@ -203,7 +217,8 @@ export function QuickSessionView({ onBack }: Props) {
   const liftById = useMemo(() => new Map((lifts ?? []).map((l) => [l.id, l])), [lifts]);
 
   const displayPrescriptions = useMemo(() => {
-    return syntheticPrescriptions.map((p, i) => {
+    return syntheticPrescriptions.map((synthetic, i) => {
+      const p = { ...synthetic, ...(activeComplex ? null : queuedMovements[i]) };
       const scheme = activeComplex ? null : parseSetScheme(schemeText[i] ?? '');
       const snapLift = liftForSnap(p.liftId);
       const weight = activeComplex ? complexWeight : (scheme?.weight ?? p.weight);
@@ -216,7 +231,7 @@ export function QuickSessionView({ onBack }: Props) {
         weight: snapLift.loadUnit === 'none' ? 0 : snapWorkingWeight(weight, snapLift),
       };
     });
-  }, [syntheticPrescriptions, setsOverride, schemeText, activeComplex, complexWeight]);
+  }, [syntheticPrescriptions, setsOverride, schemeText, queuedMovements, activeComplex, complexWeight]);
 
   function changeScheme(index: number, text: string) {
     setSchemeText((prev) => ({ ...prev, [index]: text }));
@@ -235,6 +250,10 @@ export function QuickSessionView({ onBack }: Props) {
     setAddingSlot(false);
     setSavingLoadout(false);
     setLoadoutLabel('');
+    setQueuedMovements({});
+    setQueueLabel('');
+    setEditingQueuedId(null);
+    setStartedQueuedId(null);
   }
 
   function selectComplex(c: Complex) {
@@ -242,14 +261,7 @@ export function QuickSessionView({ onBack }: Props) {
     const recent = firstLiftId
       ? mostRecentWorkingWeight(firstLiftId, allSets ?? [], allSessions ?? [])
       : undefined;
-    setLiftIds([]);
-    setSetsOverride({});
-    setSchemeText({});
-    setExtraSets({});
-    setVariantIndex(null);
-    setAddingSlot(false);
-    setSavingLoadout(false);
-    setLoadoutLabel('');
+    resetCustomizeState([]);
     setActiveComplex(c);
     setComplexWeight(recent ?? 0);
     setSelectedTier('top_set');
@@ -268,12 +280,72 @@ export function QuickSessionView({ onBack }: Props) {
     setStep('customize');
   }
 
+  function loadQueued(row: QueuedWorkout) {
+    const setup = queuedSetup(row);
+    resetCustomizeState(setup.liftIds);
+    setQueuedMovements(setup.movements);
+    setSetsOverride(setup.sets);
+    setSchemeText(setup.schemeText);
+    setActiveComplex(setup.complex);
+    setComplexWeight(setup.complexWeight);
+    setQueueLabel(row.label);
+    setSelectedTier(row.tier);
+  }
+
+  function editQueued(row: QueuedWorkout) {
+    loadQueued(row);
+    setEditingQueuedId(row.id);
+    setStep('customize');
+  }
+
+  function startQueued(row: QueuedWorkout) {
+    void once(async () => {
+      loadQueued(row);
+      setStartedQueuedId(row.id);
+      await startSession(row.tier);
+    });
+  }
+
+  function showQueue() {
+    resetCustomizeState([]);
+    setSelectedTier(null);
+    setStep('tier');
+  }
+
+  /** Ignore a second tap while the first is still saving. */
+  async function once(action: () => Promise<void>) {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      await action();
+    } finally {
+      busy.current = false;
+    }
+  }
+
+  async function saveToQueue() {
+    const draft = {
+      tier: selectedTier ?? 'full',
+      label: queueLabel.trim() || (activeComplex?.label ?? ''),
+      movements: displayPrescriptions.map(({ liftId, weight, sets, repMin, repMax }) => ({
+        liftId,
+        weight,
+        sets,
+        repMin,
+        repMax,
+      })),
+      ...(activeComplex ? { complexId: activeComplex.id } : {}),
+    };
+    if (editingQueuedId) await updateQueued(editingQueuedId, draft);
+    else await addToQueue(draft);
+    showQueue();
+  }
+
   if (!lifts || !allSets || !allSessions || allPrescriptions === undefined || !disabledTiers) {
     return <div className="p-6 text-zinc-500">Loading…</div>;
   }
 
-  async function startSession() {
-    const tier = selectedTier ?? 'full';
+  async function startSession(tier: QuickSessionTier) {
     const row: SessionLog = {
       id: `${todayIso()}-QUICK-${Date.now()}`,
       date: todayIso(),
@@ -316,6 +388,7 @@ export function QuickSessionView({ onBack }: Props) {
         completedAt,
       };
       await localUpsert('session_logs', finalSession);
+      if (startedQueuedId) await removeQueued(startedQueuedId);
       await flushDirty();
       setSession(finalSession);
 
@@ -426,6 +499,10 @@ export function QuickSessionView({ onBack }: Props) {
     );
   }
 
+  const queueCard = (
+    <WorkoutQueueCard queue={queue ?? []} liftById={liftById} onStart={startQueued} onEdit={editQueued} />
+  );
+
   // ----- Screen 1: tier picker -----
   if (step === 'tier' && !onlyTier) {
     const tiles: { tier: QuickSessionTier; title: string; desc: string }[] = [
@@ -446,6 +523,7 @@ export function QuickSessionView({ onBack }: Props) {
           <h1 className="text-2xl font-semibold text-zinc-100">Quick Session</h1>
           <p className="text-sm text-zinc-500 mt-1">Pick a style to get going.</p>
         </div>
+        {queueCard}
         <div className="space-y-3">
           {tiles.filter((t) => enabledTiers.includes(t.tier)).map((t) => (
             <button
@@ -491,6 +569,8 @@ export function QuickSessionView({ onBack }: Props) {
           <h1 className="text-2xl font-semibold text-zinc-100">{TIER_NAMES[tier]}</h1>
           <p className="text-sm text-zinc-500 mt-1">Start from a preset or a saved loadout.</p>
         </div>
+
+        {onlyTier && queueCard}
 
         <div className="space-y-2">
           <div className="text-xs text-zinc-500 uppercase tracking-wider">Presets</div>
@@ -617,6 +697,10 @@ export function QuickSessionView({ onBack }: Props) {
       <button
         type="button"
         onClick={() => {
+          if (editingQueuedId) {
+            showQueue();
+            return;
+          }
           setActiveComplex(null);
           setStep('preset');
           setVariantIndex(null);
@@ -695,7 +779,6 @@ export function QuickSessionView({ onBack }: Props) {
         {displayPrescriptions.map((p, i) => {
           const lift = liftById.get(p.liftId);
           if (!lift) return null;
-          const snapped = snapWorkingWeight(p.weight, liftForSnap(p.liftId));
           const slotSets = p.sets;
           const typed = schemeText[i] ?? '';
           return (
@@ -707,9 +790,7 @@ export function QuickSessionView({ onBack }: Props) {
                 <div>
                   <div className="font-medium text-zinc-100">{lift.name}</div>
                   <div className="text-sm text-zinc-500 mt-0.5">
-                    {slotSets}×{p.repMin === p.repMax ? p.repMax : `${p.repMin}–${p.repMax}`}
-                    {lift.repUnit === 'seconds' ? ' sec' : lift.repUnit === 'minutes' ? ' min' : ''}
-                    {lift.loadUnit !== 'none' && ` @ ${snapped}${lift.loadUnit === 'lb' ? ' lb' : ''}`}
+                    {schemeSummary(p, lift)}
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
@@ -778,6 +859,7 @@ export function QuickSessionView({ onBack }: Props) {
                       });
                       setSetsOverride((prev) => shiftSlotsForInsert(prev, i + 1));
                       setSchemeText((prev) => shiftSlotsForInsert(prev, i + 1));
+                      setQueuedMovements((prev) => shiftSlotsForInsert(prev, i + 1));
                     }}
                     aria-label={`Duplicate ${lift.name}`}
                     className="shrink-0 h-9 px-3 rounded-lg bg-zinc-800 border border-zinc-700 text-sm text-zinc-300"
@@ -791,6 +873,7 @@ export function QuickSessionView({ onBack }: Props) {
                     setLiftIds((prev) => prev.filter((_, idx) => idx !== i));
                     setSetsOverride((prev) => shiftSlotsDown(prev, i));
                     setSchemeText((prev) => shiftSlotsDown(prev, i));
+                    setQueuedMovements((prev) => shiftSlotsDown(prev, i));
                     setVariantIndex((vi) => {
                       if (vi === null) return null;
                       if (vi === i) return null;
@@ -873,13 +956,41 @@ export function QuickSessionView({ onBack }: Props) {
         </>
       )}
 
-      <button
-        type="button"
-        onClick={() => void startSession()}
-        className="w-full h-14 rounded-2xl bg-amber-500 text-zinc-950 font-semibold text-lg"
-      >
-        Start {TIER_HEADINGS[tier]}
-      </button>
+      <input
+        type="text"
+        value={queueLabel}
+        onChange={(e) => setQueueLabel(e.target.value)}
+        placeholder={editingQueuedId ? 'Name (optional)' : 'Name for the queue (optional)'}
+        aria-label="Queued workout name"
+        maxLength={60}
+        className="w-full h-11 rounded-lg bg-zinc-950 border border-zinc-800 px-3 text-base text-zinc-100 placeholder:text-zinc-600"
+      />
+      {editingQueuedId ? (
+        <button
+          type="button"
+          onClick={() => void once(saveToQueue)}
+          className="w-full h-14 rounded-2xl bg-amber-500 text-zinc-950 font-semibold text-lg"
+        >
+          Save changes
+        </button>
+      ) : (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => void once(saveToQueue)}
+            className="flex-1 h-14 rounded-2xl border border-zinc-700 bg-zinc-800 text-zinc-100 font-semibold"
+          >
+            Add to queue
+          </button>
+          <button
+            type="button"
+            onClick={() => void once(() => startSession(tier))}
+            className="flex-1 h-14 rounded-2xl bg-amber-500 text-zinc-950 font-semibold"
+          >
+            Start {TIER_HEADINGS[tier]}
+          </button>
+        </div>
+      )}
 
       {variantIndex != null && (
         <ExercisePickerSheet
@@ -895,6 +1006,11 @@ export function QuickSessionView({ onBack }: Props) {
               return next;
             });
             setSchemeText((prev) => {
+              const next = { ...prev };
+              delete next[variantIndex];
+              return next;
+            });
+            setQueuedMovements((prev) => {
               const next = { ...prev };
               delete next[variantIndex];
               return next;

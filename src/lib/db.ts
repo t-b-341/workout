@@ -36,6 +36,7 @@ import type {
   QuickLoadout,
   OverwhelmEpisode,
   DayNote,
+  QueuedWorkout,
 } from './types';
 import { LEGACY_DAY_NOTES_META_PREFIX, legacyDayNotesFromMeta } from './dayNotesMigration';
 
@@ -73,7 +74,8 @@ export type DirtyRow = {
     | 'complexes'
     | 'quick_loadouts'
     | 'overwhelm_episodes'
-    | 'day_notes';
+    | 'day_notes'
+    | 'workout_queue';
   rowId: string;
   op: 'upsert' | 'delete';
   /** Server time when last enqueued (for ordering). */
@@ -114,6 +116,7 @@ export class WorkoutDB extends Dexie {
   quick_loadouts!: Table<QuickLoadout, string>;
   overwhelm_episodes!: Table<OverwhelmEpisode, string>;
   day_notes!: Table<DayNote, string>;
+  workout_queue!: Table<QueuedWorkout, string>;
   dirty!: Table<DirtyRow, string>;
   meta!: Table<{ key: string; value: unknown }, string>;
 
@@ -899,10 +902,14 @@ export class WorkoutDB extends Dexie {
       );
       await legacy.delete();
     });
+    // v41 — task 013: planned Quick/Custom workouts.
+    this.version(41).stores({
+      workout_queue: 'id, userId, sortOrder, updatedAt',
+    });
   }
 }
 
-export const SCHEMA_VERSION = 40;
+export const SCHEMA_VERSION = 41;
 
 let _db: WorkoutDB | null = null;
 let _dbUserId: string | null = null;
