@@ -1,6 +1,6 @@
 # Task 010: Road ahead chart, and automatic increases off
 
-**Design status:** waiting for Tristian's approval. Nothing is built yet.
+**Design status:** approved by Tristian on 2026-12-22. The rule for a lone easy day was added afterwards, while planning. Plan: [010-road-ahead-plan.md](010-road-ahead-plan.md).
 
 ## Goal
 
@@ -35,6 +35,7 @@ Deadlift            [4 wk] [12 wk] [6 mo]
 
 - Every day is measured by its best estimated max, as on the existing chart, so 315x8x2 and 275x5x5 compare fairly. Quick/Custom and planned days count the same.
 - The past 12 weeks are split into two-week stretches ending today. The best day in each is a solid dot on the line. All other days are hollow dots and never affect it.
+- If the only training in a stretch was easy (below 90% of his best earlier solid dot), that day is a hollow dot too and the stretch counts as a gap. Otherwise one easy day in a kids week would drag the line down.
 - The horizontal axis is real time, not one step per workout.
 
 ### Gaps and kids weeks
@@ -48,7 +49,7 @@ Deadlift            [4 wk] [12 wk] [6 mo]
 
 - The middle line carries on the trend of the solid dots, using the median slope so one great day can't bend it.
 - Gains taper: the weekly gain halves every 12 weeks, because a straight line over 6 months would overpromise.
-- The shaded range comes from the slower and faster slopes in his own history, and widens with time.
+- The shaded range comes from the slower and faster slopes in his own history, and widens with time. No projected gain starts faster than 1% a week, so a noisy history can't draw a silly climb.
 - It opens on 12 weeks. The buttons switch between 4 weeks, 12 weeks and 6 months.
 
 | His data | What the card says |
@@ -114,7 +115,7 @@ src/lib/roadAhead.ts (new), src/lib/todayPrefs.ts, src/lib/importCompletedSessio
 
 ## Status
 
-Design in review
+Plan in review
 
 ## Review notes
 
