@@ -22,6 +22,22 @@ export function useHidePrescribed(): boolean {
   ) ?? false;
 }
 
+const AUTO_RAISE_KEY = 'progression:autoRaise:v1';
+
+/** Whether finishing planned work may raise saved weights. Off unless turned on. */
+export async function getAutoRaise(): Promise<boolean> {
+  return (await getDb().meta.get(AUTO_RAISE_KEY))?.value === true;
+}
+
+export async function setAutoRaise(value: boolean): Promise<void> {
+  await getDb().meta.put({ key: AUTO_RAISE_KEY, value });
+}
+
+/** Undefined while loading. */
+export function useAutoRaise(): boolean | undefined {
+  return useLiveQuery(getAutoRaise, []);
+}
+
 const DISABLED_TEMPLATES_KEY = 'today:disabledTemplates:v1';
 
 export async function getDisabledTemplateIds(): Promise<string[]> {

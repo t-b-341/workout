@@ -16,6 +16,8 @@ export type SessionRecapPayload = {
   strengthLbPerHour: number | null;
   progression: { advanced: number; held: number; skipped: number };
   highlights: SessionFinishHighlights;
+  /** False when weights change only by hand, so there is no progression to report. */
+  autoRaise: boolean;
   /**
    * Opened via “View recap” after prescriptions may have changed — progression
    * counts are not shown; summary lines skip progression-specific copy.
@@ -30,6 +32,7 @@ export type SessionRecapPayload = {
 export async function buildSessionRecapPayload(opts: {
   session: SessionLog;
   progression: { advanced: number; held: number; skipped: number } | null;
+  autoRaise: boolean;
 }): Promise<SessionRecapPayload | null> {
   const { session } = opts;
   if (!session.completedAt) return null;
@@ -65,6 +68,7 @@ export async function buildSessionRecapPayload(opts: {
     strengthLbPerHour,
     progression,
     highlights,
+    autoRaise: opts.autoRaise,
     replay,
   };
 }

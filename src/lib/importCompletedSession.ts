@@ -3,6 +3,7 @@ import { decideProgression } from '@/lib/progression';
 import { defaultTemplateForLocalDate } from '@/lib/seed';
 import { finalizeWorkoutPauseAtCompletion, sessionDurationMs } from '@/lib/stats';
 import { ensureLocalSeed, flushDirty, localUpsert } from '@/lib/sync';
+import { getAutoRaise } from '@/lib/todayPrefs';
 import { todayIso } from '@/lib/time';
 import type { Prescription, SessionLog, SetLog, TemplateId } from '@/lib/types';
 
@@ -21,7 +22,7 @@ export type ImportCompletedSessionInput = {
   durationMin: number;
   lifts: ImportLiftSet[];
   notes?: string;
-  /** When true (default), applies finish-session progression for logged lifts. */
+  /** When true (default), finishes the session, raising weights only if that setting is on. */
   runProgression?: boolean;
 };
 
@@ -109,13 +110,15 @@ export async function importCompletedSession(
   }
 
   if (input.runProgression !== false) {
-    const lifts = await db.lifts.toArray();
-    const liftById = new Map(lifts.map((l) => [l.id, l]));
-    const sessionSets = await db.set_logs.where('sessionLogId').equals(sessionId).toArray();
-    for (const p of rxList) {
-      const dec = decideProgression(p, sessionSets, session, undefined, liftById);
-      if (dec.advanced) {
-        await localUpsert('prescriptions', { ...p, weight: dec.nextWeight });
+    if (await getAutoRaise()) {
+      const lifts = await db.lifts.toArray();
+      const liftById = new Map(lifts.map((l) => [l.id, l]));
+      const sessionSets = await db.set_logs.where('sessionLogId').equals(sessionId).toArray();
+      for (const p of rxList) {
+        const dec = decideProgression(p, sessionSets, session, undefined, liftById);
+        if (dec.advanced) {
+          await localUpsert('prescriptions', { ...p, weight: dec.nextWeight });
+        }
       }
     }
     const finalSession = {

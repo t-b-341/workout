@@ -74,6 +74,7 @@ import {
 } from '@/lib/exportRoutineMarkdown';
 import { isoWeekOf, startOfWeekIso } from '@/lib/stats';
 import { liftForSnap, snapWorkingWeight } from '@/lib/progression';
+import { getAutoRaise } from '@/lib/todayPrefs';
 import { MesocycleInsightsSection } from './MesocycleInsightsSection';
 import { SyncDiagnostics } from './SyncDiagnostics';
 import {
@@ -297,6 +298,7 @@ export function ProgramEditor() {
         sleepByDate: new Map(signalDates.map((d) => [d, sleepByDate.get(d)])),
         stressByDate: new Map(signalDates.map((d) => [d, stressByDateFull.get(d)])),
         signalDates,
+        autoRaise: await getAutoRaise(),
       });
       const mime =
         ext === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8';
@@ -345,6 +347,7 @@ export function ProgramEditor() {
         sleepByDate,
         stressByDate: stressByDateFull,
         mesoNote,
+        autoRaise: await getAutoRaise(),
       });
       const mime =
         ext === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8';

@@ -17,6 +17,8 @@ type Props = {
   progression: { advanced: number; held: number; skipped: number };
   prs: SessionRecapPRItem[];
   highlights: SessionFinishHighlights;
+  /** False hides everything about progression. */
+  autoRaise: boolean;
   /** Reopened recap — progression block hidden. */
   replay?: boolean;
 };
@@ -47,6 +49,7 @@ export function SessionRecapSheet({
   progression,
   prs,
   highlights,
+  autoRaise,
   replay = false,
 }: Props) {
   const summaryLines = useMemo(
@@ -58,9 +61,9 @@ export function SessionRecapSheet({
         durationMs,
         strengthLbPerHour,
         templateName,
-        omitProgression: replay,
+        omitProgression: replay || !autoRaise,
       }),
-    [highlights, progression, prs.length, durationMs, strengthLbPerHour, templateName, replay],
+    [highlights, progression, prs.length, durationMs, strengthLbPerHour, templateName, replay, autoRaise],
   );
 
   useEffect(() => {
@@ -159,7 +162,7 @@ export function SessionRecapSheet({
             </ul>
           </section>
 
-          {!replay ? (
+          {!autoRaise ? null : !replay ? (
             <section>
               <h3 className="text-xs font-medium uppercase tracking-wide text-zinc-500 mb-2">
                 Progression

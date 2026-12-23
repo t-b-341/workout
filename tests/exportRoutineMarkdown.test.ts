@@ -78,6 +78,28 @@ describe('exportRoutineMarkdown', () => {
     expect(PROGRESSION_RULES_MARKDOWN).toContain('p1_assisted');
   });
 
+  it('says so when automatic increases are off', () => {
+    const input = {
+      exportedAtIso: '2026-05-01T12:00:00.000Z',
+      templates,
+      lifts,
+      prescriptions,
+      nutritionByDate: new Map(),
+      sleepByDate: new Map(),
+      stressByDate: new Map(),
+    };
+    const off = 'Automatic increases are off. Weights change only when edited.';
+    for (const autoRaise of [false, true]) {
+      for (const md of [
+        buildRoutineMarkdown({ ...input, signalDates: ['2026-05-01'], autoRaise }),
+        buildUpcomingWeekRoutineMarkdown({ ...input, todayIso: '2026-05-01', autoRaise }),
+      ]) {
+        expect(md.includes(off)).toBe(!autoRaise);
+        expect(md.includes('Double progression')).toBe(autoRaise);
+      }
+    }
+  });
+
   it('lists dumbbell constraint and flags DB prescriptions', () => {
     const md = buildRoutineMarkdown({
       exportedAtIso: '2026-05-01T12:00:00.000Z',

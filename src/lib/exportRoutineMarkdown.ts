@@ -64,6 +64,8 @@ export const PROGRESSION_RULES_MARKDOWN = `
 - Prescriptions with **no load** stay at working “weight” 0; progression rules above apply only where the app logs weighted sets.
 `.trim();
 
+const AUTO_RAISE_OFF_MARKDOWN = 'Automatic increases are off. Weights change only when edited.';
+
 export function isoDatesEndingToday(count: number, end: Date = new Date()): string[] {
   const out: string[] = [];
   for (let i = count - 1; i >= 0; i--) {
@@ -143,6 +145,8 @@ export type RoutineMarkdownInput = {
   stressByDate: Map<string, StressLog[] | undefined>;
   /** Calendar days of nutrition/sleep/stress tables (oldest → newest). */
   signalDates: string[];
+  /** Pass false when the app isn't raising weights, so the rules aren't described as active. */
+  autoRaise?: boolean;
   scope?: 'full' | 'upcoming_week';
   /** Required when `scope === 'upcoming_week'`. */
   upcomingWeek?: {
@@ -185,6 +189,7 @@ export function buildUpcomingWeekRoutineMarkdown(input: UpcomingWeekRoutineMarkd
     sleepByDate: pickSignals(input.sleepByDate),
     stressByDate: pickSignals(input.stressByDate),
     signalDates,
+    autoRaise: input.autoRaise,
     scope: 'upcoming_week',
     upcomingWeek: {
       monday,
@@ -277,7 +282,7 @@ export function buildRoutineMarkdown(input: RoutineMarkdownInput): string {
 
   lines.push('## Progression logic (from app rules)');
   lines.push('');
-  lines.push(PROGRESSION_RULES_MARKDOWN);
+  lines.push(input.autoRaise === false ? AUTO_RAISE_OFF_MARKDOWN : PROGRESSION_RULES_MARKDOWN);
   lines.push('');
 
   lines.push('## Weekly lifting prescriptions');
