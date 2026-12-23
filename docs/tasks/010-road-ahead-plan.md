@@ -64,7 +64,7 @@ export type RoadAhead = {
 export function hasRoadAhead(lift: Lift): boolean;
 export function buildRoadAhead(points: Pick<LiftSessionPoint, 'date' | 'best1RM'>[], today: string): RoadAhead | null;
 export function roadAheadSummary(road: RoadAhead, liftName: string, horizon: Horizon): string;
-export function daysLine(road: RoadAhead, liftName: string): string;
+export function daysLine(road: RoadAhead, liftName: string): string | null; // null at zero
 export function goalTargetFor(liftId: string, goals: UserGoal[]): number | null;
 export function goalWindowText(road: RoadAhead, target: number): string | null;
 ```
@@ -72,7 +72,7 @@ export function goalWindowText(road: RoadAhead, target: number): string | null;
 **Rules the signatures don't settle**
 
 - Ignore points after `today` or with `best1RM <= 0`. Merge same-date points, keeping the higher max. No points left: return `null`.
-- Stretch = `floor(daysAgo / 14)`, for 0–83 days ago. Going oldest to newest, a stretch's best day (latest on a tie) is strong if it is at least 90% of the highest earlier strong day.
+- Stretch = `floor(daysAgo / 14)`, for 0–83 days ago. A stretch's best day (latest on a tie) is strong if it is at least 90% of the second-highest stretch best (changed in review; it was the highest earlier strong day).
 - Weekly slopes come from every pair of strong days at least 7 days apart. Fewer than 3 strong days, or no such pair: `learning`.
 - `mid` slope = median. `low` = min(25th percentile, 0.75 × mid), at least 0. `high` = max(75th percentile, 1.25 × mid). Percentiles interpolate linearly.
 - `steady` when the median slope is at most 0.1% of the median strong day per week. Its level is that median, with `low`/`high` at ±2.5% and `mid` flat in every week.
@@ -96,7 +96,7 @@ export function goalWindowText(road: RoadAhead, target: number): string | null;
 | Goal, same month | `410 could land in December` |
 | Goal, only `high` reaches it | `450 could land as early as March` |
 
-- [ ] **Step 1: Write the failing tests.** Use these fixtures:
+- [x] **Step 1: Write the failing tests.** Use these fixtures:
 
 ```ts
 const TODAY = '2026-11-09';
@@ -123,10 +123,10 @@ const without28 = RISING.filter((p) => p.best1RM !== 390);
 | goal choice | picks the active 1RM goal; ignores achieved, inactive, `reps`, `working_set`, other lifts, `p1_bw` |
 | which lifts | true for `dl` and `p1_bw`; false for `planks`, `ab_rollouts`, `liss` |
 
-- [ ] **Step 2:** `npx vitest run tests/roadAhead.test.ts`. Expected: FAIL, module not found.
-- [ ] **Step 3:** Implement `src/lib/roadAhead.ts` to the rules above.
-- [ ] **Step 4:** Run it again. Expected: PASS.
-- [ ] **Step 5:** Commit: `Add road ahead projection (task 010)`
+- [x] **Step 2:** `npx vitest run tests/roadAhead.test.ts`. Expected: FAIL, module not found.
+- [x] **Step 3:** Implement `src/lib/roadAhead.ts` to the rules above.
+- [x] **Step 4:** Run it again. Expected: PASS.
+- [x] **Step 5:** Commit: `Add road ahead projection (task 010)`
 
 ---
 
@@ -148,7 +148,7 @@ export function useAutoRaise(): boolean | undefined; // undefined while loading
 - `exportRoutineMarkdown`'s options gain `autoRaise?: boolean`.
 - Produces in `e2e/helpers.ts`, both on the signed-in Dexie database: `prescriptionWeight(page, id): Promise<number>` and `putMeta(page, key, value): Promise<void>`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 Unit: with `autoRaise: false` the export contains `Automatic increases are off. Weights change only when edited.` and not `Double progression`; with `true` it is unchanged.
 
@@ -161,17 +161,17 @@ E2E, fixed clock, signed in:
 | off / on: importing | `window.__workoutDev.importCompletedSession({ durationMin: 30, lifts: [{ liftId: 'pp', weight: 145, reps: 6 }] })`: 145 when off, 150 when on; the session has `completedAt` both times |
 | off / on: block prompt | `seedHistoryWeeks(5)` and `putMeta('mesocycle:config', { startDate: '2026-10-05', accumulation: 4, deload: 1 })`: on `/program`, "Apply starting weights" is absent when off, visible when on; "Apply suggestion" shows both times |
 
-- [ ] **Step 2:** Run `npx vitest run tests/exportRoutineMarkdown.test.ts` and `npx playwright test e2e/auto-raise.spec.ts --project="Mobile Chrome"`. Expected: the "off" cases fail.
-- [ ] **Step 3: Add the setting and its switch.** New `AutoRaiseCard` in `TodayPrescribedPrefCard.tsx`, placed after `TodayPrescribedPrefCard` in Settings, same toggle style. Title `Raise weights automatically`. Text: `When on, hitting all your reps on a planned day raises that lift next time. Off means weights change only when you edit them. This device only.` Labels: `Turn on automatic increases` / `Turn off automatic increases`.
-- [ ] **Step 4: Obey it.**
+- [x] **Step 2:** Run `npx vitest run tests/exportRoutineMarkdown.test.ts` and `npx playwright test e2e/auto-raise.spec.ts --project="Mobile Chrome"`. Expected: the "off" cases fail.
+- [x] **Step 3: Add the setting and its switch.** New `AutoRaiseCard` in `TodayPrescribedPrefCard.tsx`, placed after `TodayPrescribedPrefCard` in Settings, same toggle style. Title `Raise weights automatically`. Text: `When on, hitting all your reps on a planned day raises that lift next time. Off means weights change only when you edit them. This device only.` Labels: `Turn on automatic increases` / `Turn off automatic increases`.
+- [x] **Step 4: Obey it.**
   - `TodayView` finish: `await getAutoRaise()` inside `finish()`, not the hook. When off, skip the `decideProgression` loop.
   - When off, hide the counts, and hide the finish button once the session is complete (it would only say "Re-run progression"). The banner then reads `You can still edit sets below.`
   - Recap: when off, hide the whole Progression section, including on replay, and pass `omitProgression: true`.
   - Import: skip only the progression loop; the session must still be finalized.
   - Block prompt: when not on, build no transitions, which hides the starting-weights section.
   - Export: `ProgramEditor` passes `await getAutoRaise()`.
-- [ ] **Step 5:** Run Step 2's commands again, then the checks. Expected: PASS.
-- [ ] **Step 6:** Commit: `Make automatic weight increases optional, off by default (task 010)`
+- [x] **Step 5:** Run Step 2's commands again, then the checks. Expected: PASS.
+- [x] **Step 6:** Commit: `Make automatic weight increases optional, off by default (task 010)`
 
 ---
 
@@ -184,7 +184,7 @@ E2E, fixed clock, signed in:
 - Consumes: everything from Task 1; `useActiveUserGoals` from `hooks.ts`.
 - Produces: `RoadAheadCard({ road, liftName, goalTarget }: { road: RoadAhead; liftName: string; goalTarget: number | null })`
 
-- [ ] **Step 1: Write the failing e2e tests** on `/lifts/bp`, fixed clock, signed in:
+- [x] **Step 1: Write the failing e2e tests** on `/lifts/bp`, fixed clock, signed in:
 
 | Test | Assertion |
 |---|---|
@@ -193,8 +193,8 @@ E2E, fixed clock, signed in:
 | no history | no seed: `Road ahead` is absent |
 | wording | on the rising page, none of `declining`, `behind`, `streak`, `missed` appear in the card |
 
-- [ ] **Step 2:** `npx playwright test e2e/road-ahead.spec.ts --project="Mobile Chrome"`. Expected: FAIL.
-- [ ] **Step 3: Build the card.** Load the `dataviz` skill first.
+- [x] **Step 2:** `npx playwright test e2e/road-ahead.spec.ts --project="Mobile Chrome"`. Expected: FAIL.
+- [x] **Step 3: Build the card.** Load the `dataviz` skill first.
   - `<section aria-labelledby>` with an `h2`, and buttons `4 wk`, `12 wk`, `6 mo` using `aria-pressed`; 12 selected at first. Tap targets at least 40px high.
   - SVG `viewBox="0 0 320 200"`, `width="100%"`, `role="img"`, `aria-label` = summary, then goal text if any.
   - X is real time, from 84 days ago to the horizon. Y fits dots, visible range and goal, with 5% padding.
@@ -202,14 +202,14 @@ E2E, fixed clock, signed in:
   - Three date labels: start, `today`, end.
   - Below: summary, goal text, `daysLine`, a legend (`stronger days`, `easier days`, `where you could be`), and `Estimated max, in lb.`
   - Learning: show the dots if there are any, with no future area, band or horizon buttons.
-- [ ] **Step 4: Place it** above "Active prescriptions" in `LiftDetailView`, only when `hasRoadAhead(lift)` and `buildRoadAhead(points, todayIso())` isn't null. Build it in a `useMemo` before the early returns.
-- [ ] **Step 5:** Run Step 2's command again. Expected: PASS. Then look at the card at phone width for rising, steady and learning, and fix anything cramped or overlapping.
-- [ ] **Step 6:** Commit: `Add road ahead card to lift pages (task 010)`
+- [x] **Step 4: Place it** above "Active prescriptions" in `LiftDetailView`, only when `hasRoadAhead(lift)` and `buildRoadAhead(points, todayIso())` isn't null. Build it in a `useMemo` before the early returns.
+- [x] **Step 5:** Run Step 2's command again. Expected: PASS. Then look at the card at phone width for rising, steady and learning, and fix anything cramped or overlapping.
+- [x] **Step 6:** Commit: `Add road ahead card to lift pages (task 010)`
 
 ---
 
 ### Task 4: Finish and open the PR
 
-- [ ] **Step 1:** Update `docs/data-vs-training-automation.md` (increases are now opt-in). Append to `docs/decisions.md`: automatic increases off by default, because fixed sets with daily choice suit him better; the projection follows stronger days, so easy days and gaps don't count against him. Fill in the task file's checkboxes, Status and Review notes.
-- [ ] **Step 2:** Run the checks, then `npm run test:e2e` (both phone browsers run in parallel). Expected: all pass.
-- [ ] **Step 3:** Commit, push `task-010-road-ahead`, and open a PR against master with a link to the task file, what changed, and the check results. Report the URL.
+- [x] **Step 1:** Update `docs/data-vs-training-automation.md` (increases are now opt-in). Append to `docs/decisions.md`: automatic increases off by default, because fixed sets with daily choice suit him better; the projection follows stronger days, so easy days and gaps don't count against him. Fill in the task file's checkboxes, Status and Review notes.
+- [x] **Step 2:** Run the checks, then `npm run test:e2e` (both phone browsers run in parallel). Expected: all pass.
+- [x] **Step 3:** Commit, push `task-010-road-ahead`, and open a PR against master with a link to the task file, what changed, and the check results. Report the URL.

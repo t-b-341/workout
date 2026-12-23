@@ -13,6 +13,7 @@ import {
   toggleQuickTierDisabled,
   useDisabledQuickTiers,
 } from '@/lib/todayPrefs';
+import { useState } from 'react';
 import { TIER_NAMES } from '@/lib/quickSession';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getDb } from '@/lib/db';
@@ -105,7 +106,15 @@ export function TodayPrescribedPrefCard() {
 }
 
 export function AutoRaiseCard() {
-  const on = useAutoRaise() === true;
+  const stored = useAutoRaise();
+  // Shown at once: Safari can miss the live update during the first sync.
+  const [tapped, setTapped] = useState<boolean | null>(null);
+  const on = tapped ?? stored === true;
+
+  function toggle() {
+    setTapped(!on);
+    void setAutoRaise(!on);
+  }
 
   return (
     <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 flex items-start justify-between gap-3">
@@ -120,7 +129,7 @@ export function AutoRaiseCard() {
         type="button"
         aria-pressed={on}
         aria-label={on ? 'Turn off automatic increases' : 'Turn on automatic increases'}
-        onClick={() => void setAutoRaise(!on)}
+        onClick={toggle}
         className={`shrink-0 h-9 w-14 rounded-full relative transition-colors ${on ? 'bg-amber-500' : 'bg-zinc-700'}`}
       >
         <span className={`absolute top-1 h-7 w-7 rounded-full bg-zinc-950 transition-[left] ${on ? 'left-6' : 'left-1'}`} />

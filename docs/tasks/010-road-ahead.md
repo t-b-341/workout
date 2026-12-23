@@ -35,14 +35,14 @@ Deadlift            [4 wk] [12 wk] [6 mo]
 
 - Every day is measured by its best estimated max, as on the existing chart, so 315x8x2 and 275x5x5 compare fairly. Quick/Custom and planned days count the same.
 - The past 12 weeks are split into two-week stretches ending today. The best day in each is a solid dot on the line. All other days are hollow dots and never affect it.
-- If the only training in a stretch was easy (below 90% of his best earlier solid dot), that day is a hollow dot too and the stretch counts as a gap. Otherwise one easy day in a kids week would drag the line down.
+- If the only training in a stretch was easy (below 90% of his second-best stretch in the 12 weeks, so one huge day can't make normal days look easy), that day is a hollow dot too and the stretch counts as a gap. Otherwise one easy day in a kids week would drag the line down.
 - The horizontal axis is real time, not one step per workout.
 
 ### Gaps and kids weeks
 
 - A stretch with no training is skipped. The line joins the days on either side; it never drops to zero.
 - No empty-week markers, streaks, missed-day counts or weekly targets.
-- "Days in the last 6 weeks" is a plain count. It has no "out of" number and no comparison with an earlier period.
+- "Days in the last 6 weeks" is a plain count, hidden when it's zero. It has no "out of" number and no comparison with an earlier period.
 - Nothing asks him to mark a week as a kids week.
 
 ### The future
@@ -103,11 +103,11 @@ Turning it on brings back today's behavior exactly. It's saved per device, like 
 
 ## Done when
 
-- [ ] An easy day added to a history leaves the line and range unchanged
-- [ ] A two-week gap doesn't lower the line
-- [ ] With the switch off, none of the three places changes a weight; with it on, they behave as before
-- [ ] `npm run check` passes
-- [ ] `npm run test:e2e` passes
+- [x] An easy day added to a history leaves the line and range unchanged
+- [x] A two-week gap doesn't lower the line
+- [x] With the switch off, none of the three places changes a weight; with it on, they behave as before
+- [x] `npm run check` passes
+- [x] `npm run test:e2e` passes
 
 ## Files likely touched
 
@@ -115,8 +115,20 @@ src/lib/roadAhead.ts (new), src/lib/todayPrefs.ts, src/lib/importCompletedSessio
 
 ## Status
 
-Plan in review
+Ready for review
 
 ## Review notes
+
+- The program export also says when automatic increases are off.
+- An independent review found three problems, all fixed: one huge day could take over the projection, an easy oldest day counted as a stronger one, and a long break showed "0 days".
+- On Safari, a settings switch can miss its own update during the first sync, though the setting is saved. The new switch works around it. The older switches still have it.
+
+Left for later (minor):
+
+- Light days still say "Progression won't advance", even with the switch off.
+- A very fast climb hits the 1% cap and shows one number instead of a range.
+- A goal far above current strength squeezes the dots together.
+- Finishing with the switch off, then turning it on and reopening the recap, says progression was applied.
+- The new switch briefly looks off while Settings loads.
 
 ## Lessons

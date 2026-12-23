@@ -30,6 +30,7 @@ export function RoadAheadCard({ road, liftName, goalTarget }: Props) {
   const titleId = useId();
   const learning = road.status === 'learning';
   const summary = roadAheadSummary(road, liftName, horizon);
+  const days = daysLine(road, liftName);
   const goalText = goalTarget === null ? null : goalWindowText(road, goalTarget);
 
   return (
@@ -74,7 +75,7 @@ export function RoadAheadCard({ road, liftName, goalTarget }: Props) {
       <div className="space-y-1">
         <p className={learning ? 'text-sm text-zinc-300' : 'text-base font-medium text-zinc-100'}>{summary}</p>
         {goalText && <p className="text-sm text-emerald-300">{goalText}</p>}
-        <p className="text-sm text-zinc-400">{daysLine(road, liftName)}</p>
+        {days && <p className="text-sm text-zinc-400">{days}</p>}
       </div>
 
       {road.dots.length > 0 && (

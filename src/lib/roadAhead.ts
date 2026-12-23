@@ -28,7 +28,7 @@ const STRETCH_DAYS = 14;
 const COUNT_DAYS = 42;
 const FUTURE_WEEKS = 26;
 const MIN_STRONG_DAYS = 3;
-/** Below this share of the best earlier strong day, a stretch's best was an easy day. */
+/** Below this share of the usual best, a stretch's best was an easy day. */
 const STRONG_SHARE = 0.9;
 /** Closer pairs of days turn small differences into wild slopes. */
 const MIN_PAIR_DAYS = 7;
@@ -68,14 +68,12 @@ function markStrongDays(days: { date: string; e1rm: number }[], today: string): 
     const best = bestByStretch.get(stretch);
     if (!best || d.e1rm >= best.e1rm) bestByStretch.set(stretch, d);
   }
-  const strongDates = new Set<string>();
-  let peak = 0;
-  // `days` is oldest first, so the map's insertion order is too.
-  for (const best of bestByStretch.values()) {
-    if (best.e1rm < peak * STRONG_SHARE) continue;
-    strongDates.add(best.date);
-    peak = Math.max(peak, best.e1rm);
-  }
+  // The second-highest best, so one huge day can't make the normal ones look easy.
+  const bests = [...bestByStretch.values()].sort((a, b) => b.e1rm - a.e1rm);
+  const usualBest = (bests[1] ?? bests[0])?.e1rm ?? 0;
+  const strongDates = new Set(
+    bests.filter((b) => b.e1rm >= usualBest * STRONG_SHARE).map((b) => b.date),
+  );
   return days.map((d) => ({ ...d, strong: strongDates.has(d.date) }));
 }
 
@@ -177,8 +175,10 @@ export function roadAheadSummary(road: RoadAhead, liftName: string, horizon: Hor
   return `Could be around ${from === to ? from : `${from}–${to}`} by ${roughDate(date)}`;
 }
 
-export function daysLine(road: RoadAhead, liftName: string): string {
+/** Null after a long break, when a zero would read as a telling-off. */
+export function daysLine(road: RoadAhead, liftName: string): string | null {
   const n = road.daysLast6Weeks;
+  if (n === 0) return null;
   return `${n} ${liftName} ${n === 1 ? 'day' : 'days'} in the last 6 weeks`;
 }
 

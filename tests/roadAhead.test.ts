@@ -54,6 +54,27 @@ describe('buildRoadAhead', () => {
     expect(road.dots.find((d) => d.e1rm === 300)?.strong).toBe(false);
   });
 
+  it('treats an easy oldest stretch as a gap too', () => {
+    const base = build(RISING.slice(1));
+    const road = build([at(70, 300), ...RISING.slice(1)]);
+    expect(road.dots[0].strong).toBe(false);
+    expect(road.level).toBe(base.level);
+    expect(road.future).toEqual(base.future);
+    // A flat lifter must not look like a riser because the first day was easy.
+    expect(build([at(42, 300), at(28, 400), at(14, 400), at(0, 400)]).status).toBe('steady');
+  });
+
+  it.each([
+    ['in the middle', [400, 402, 460, 404, 406, 408]],
+    ['at the start', [460, 402, 402, 404, 406, 408]],
+  ])('is not taken over by one huge day %s', (_, maxes) => {
+    const road = build(maxes.map((max, i) => at(70 - i * 14, max)));
+    expect(road.dots.every((d) => d.strong)).toBe(true);
+    expect(road.level).toBeGreaterThan(400);
+    expect(road.level).toBeLessThan(415);
+    expect(road.future[12].high).toBeLessThan(425);
+  });
+
   it('does not drop for a two-week gap', () => {
     expect(build(without28).future[12].mid).toBeCloseTo(421.6, 1);
   });
@@ -81,7 +102,10 @@ describe('buildRoadAhead', () => {
   });
 
   it('welcomes back after a long layoff', () => {
-    expect(build([at(100, 400)])).toMatchObject({ status: 'learning', dots: [], daysLast6Weeks: 0 });
+    const road = build([at(100, 400)]);
+    expect(road).toMatchObject({ status: 'learning', dots: [], daysLast6Weeks: 0 });
+    // A zero here would read as a telling-off.
+    expect(daysLine(road, 'Deadlift')).toBeNull();
   });
 
   it('returns null when nothing usable is logged', () => {
