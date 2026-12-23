@@ -13,6 +13,8 @@ Append new rows; don't edit old ones.
 | 2026-12-22 | The Road ahead projection follows the best day in each two weeks and skips gaps and lone easy days | Easy days, missed weeks and kids weeks shouldn't look like falling behind (task 010) |
 | 2026-12-22 | Quick/Custom lists come from the exercise table, grouped by `pattern` with a few overrides and an Other fallback | A hardcoded list silently hid 21 of 55 exercises (task 011) |
 | 2026-12-22 | Swap offers every exercise, current family first, instead of only that family | Any exercise is reachable from any preset, and close variants stay at the top (task 011) |
+| 2026-12-22 | Queued workouts get their own synced table, not a status on `session_logs` | Nothing in history, progression or trends can count them by mistake (task 013) |
+| 2026-12-22 | A queued workout leaves the queue on Finish, not on Start | A quick session can't be reopened after leaving it, so removing it on Start could lose the plan (task 013) |
 
 ## Automation readiness
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectPageErrors, expectNoHorizontalOverflow, installFixedClock, openMore, signIn } from './helpers';
+import { collectPageErrors, countDexieRows, expectNoHorizontalOverflow, installFixedClock, openMore, signIn } from './helpers';
 import { LIFTS } from '../src/lib/seed';
 
 async function openQuickSession(page: Page) {
@@ -155,5 +155,89 @@ test.describe('quick session', () => {
     await expect(page.getByRole('heading', { name: 'Quick session complete' })).toBeVisible();
     const rows = await page.evaluate(() => localStorage.getItem('e2e:db:set_logs') ?? '[]');
     expect(JSON.parse(rows)).toEqual([expect.objectContaining({ lift_id: 'planks', weight: 0, reps: 45 })]);
+  });
+
+  const queueTitles = (page: Page) => page.getByRole('region', { name: 'Workout queue' }).getByRole('heading', { level: 3 });
+
+  async function queueWorkout(page: Page, preset: RegExp, scheme: string, name: string) {
+    await page.getByRole('button', { name: /^Quick\/Custom/ }).click();
+    await page.getByRole('button', { name: preset }).click();
+    await page.getByRole('textbox', { name: /weight x sets x reps/ }).fill(scheme);
+    await page.getByRole('textbox', { name: 'Queued workout name' }).fill(name);
+    await page.getByRole('button', { name: 'Add to queue' }).click();
+    await expect(queueTitles(page).last()).toHaveText(name);
+  }
+
+  test('queue: add, edit, reorder, delete and clear, without logging any training', async ({ page }) => {
+    const errors = collectPageErrors(page);
+    await openQuickSession(page);
+    const sessionsBefore = await countDexieRows(page, 'session_logs');
+    await queueWorkout(page, /^Deadlift/, '315x8x2', 'Heavy pulls');
+    await queueWorkout(page, /^Bench/, '185x3x5', 'Bench day');
+    await queueWorkout(page, /^OHP/, '95x3x5', 'Press day');
+    const region = page.getByRole('region', { name: 'Workout queue' });
+    await expect(region.getByText('Deadlift 8×2 @ 315 lb')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    await page.getByRole('button', { name: 'Edit Heavy pulls' }).click();
+    const scheme = page.getByRole('textbox', { name: 'Deadlift: weight x sets x reps' });
+    await expect(scheme).toHaveValue('315x8x2');
+    await scheme.fill('275x5x3');
+    await page.getByRole('button', { name: '+ Pull-ups' }).click();
+    await page.getByRole('textbox', { name: 'Queued workout name' }).fill('Pulls');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(queueTitles(page)).toHaveText(['Pulls', 'Bench day', 'Press day']);
+    await expect(region.getByText('Deadlift 5×3 @ 275 lb')).toBeVisible();
+
+    await expect(page.getByRole('button', { name: 'Move Pulls up' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Move Press day up' }).click();
+    await expect(queueTitles(page)).toHaveText(['Pulls', 'Press day', 'Bench day']);
+    await page.getByRole('button', { name: 'Move Pulls down' }).click();
+    await expect(queueTitles(page)).toHaveText(['Press day', 'Pulls', 'Bench day']);
+    await openQuickSession(page);
+    await expect(queueTitles(page)).toHaveText(['Press day', 'Pulls', 'Bench day']);
+
+    await page.getByRole('button', { name: 'Delete Pulls' }).click();
+    await expect(queueTitles(page)).toHaveText(['Press day', 'Bench day']);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(queueTitles(page)).toHaveText(['Press day', 'Pulls', 'Bench day']);
+
+    await page.getByRole('button', { name: 'Clear queue' }).click();
+    await page.getByRole('button', { name: 'Keep' }).click();
+    await expect(queueTitles(page)).toHaveCount(3);
+    await page.getByRole('button', { name: 'Clear queue' }).click();
+    await page.getByRole('button', { name: 'Clear', exact: true }).click();
+    await expect(region).toBeHidden();
+
+    expect(await countDexieRows(page, 'session_logs')).toBe(sessionsBefore);
+    expect(await countDexieRows(page, 'set_logs')).toBe(0);
+    expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
+  });
+
+  test('queue: a started workout stays queued until it is finished', async ({ page }) => {
+    await openQuickSession(page);
+    await queueWorkout(page, /^Deadlift/, '315x8x2', 'Heavy pulls');
+    await queueWorkout(page, /^Bench/, '185x3x5', 'Bench day');
+    await page.getByRole('button', { name: 'Start Bench day' }).click();
+    const card = page.locator('[id^="lift-"]');
+    await expect(card.locator('[data-set-index]')).toHaveCount(3);
+    await page.getByRole('button', { name: '← Back' }).click();
+
+    await openQuickSession(page);
+    await expect(queueTitles(page)).toHaveText(['Heavy pulls', 'Bench day']);
+    await page.getByRole('button', { name: 'Start Bench day' }).click();
+    await page.getByRole('button', { name: 'Log set', exact: true }).click();
+    await expect(card.locator('[data-set-index="0"]')).toContainText('Done');
+    await page.getByRole('button', { name: 'Finish Quick Session' }).click();
+    await expect(page.getByRole('heading', { name: 'Quick session complete' })).toBeVisible();
+    const stored = (table: string) =>
+      page.evaluate((t) => JSON.parse(localStorage.getItem(`e2e:db:${t}`) ?? '[]') as unknown[], table);
+    expect(await stored('set_logs')).toEqual([expect.objectContaining({ lift_id: 'bp', weight: 185, reps: 5 })]);
+    expect(await stored('workout_queue')).toEqual([
+      expect.objectContaining({ label: 'Heavy pulls', movements: [{ liftId: 'dl', weight: 315, sets: 8, repMin: 2, repMax: 2 }] }),
+    ]);
+
+    await openQuickSession(page);
+    await expect(queueTitles(page)).toHaveText(['Heavy pulls']);
   });
 });

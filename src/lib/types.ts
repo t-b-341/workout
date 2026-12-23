@@ -174,6 +174,28 @@ export type QuickLoadout = {
   updatedAt: string;
 };
 
+export type QueuedMovement = {
+  liftId: string;
+  weight: number;
+  sets: number;
+  repMin: number;
+  repMax: number;
+};
+
+/** A planned Quick/Custom workout. Not training until it is started, so nothing in history or trends reads it. */
+export type QueuedWorkout = {
+  id: string;
+  userId?: string;
+  tier: QuickSessionTier;
+  /** Optional name; empty shows the lift names. */
+  label: string;
+  movements: QueuedMovement[];
+  /** Set when the workout is a complex: one shared bar weight. */
+  complexId?: string;
+  sortOrder: number;
+  updatedAt: string;
+};
+
 export type SessionLog = {
   id: string;
   /** ISO date YYYY-MM-DD in local time. */
