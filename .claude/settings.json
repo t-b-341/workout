@@ -17,13 +17,30 @@
       "Bash(git show *)",
       "Bash(git branch *)",
       "Bash(ls)",
-      "Bash(ls *)"
+      "Bash(ls *)",
+      "Bash(npx vitest *)",
+      "Bash(npx playwright test *)",
+      "Bash(git fetch *)",
+      "Bash(git switch *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push -u origin task-*)",
+      "Bash(git push origin task-*)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr checks *)"
+
     ],
     "ask": [
-      "Bash(git push *)",
-      "Bash(npm install *)",
-      "Bash(rm *)"
-    ],
+  "Bash(git push *master*)",
+  "Bash(git push * --force*)",
+  "Bash(git push * -f*)",
+  "Bash(gh pr merge *)",
+  "Bash(npm install *)",
+  "Bash(rm -r*)",
+  "mcp__1d8e506f-3f39-4889-8067-22a00ba49e75__apply_migration",
+  "mcp__1d8e506f-3f39-4889-8067-22a00ba49e75__execute_sql"
+],
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)"
