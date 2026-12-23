@@ -11,6 +11,8 @@ Append new rows; don't edit old ones.
 | 2026-12-22 | Show the `coffee` tier as "Quick/Custom" but keep the stored value | Past sessions and saved loadouts keep working with no migration (task 008) |
 | 2026-12-22 | Automatic weight increases are off by default, with a per-device switch | Fixed sets, with the effort chosen on the day, suit Tristian better than being told to add weight (task 010) |
 | 2026-12-22 | The Road ahead projection follows the best day in each two weeks and skips gaps and lone easy days | Easy days, missed weeks and kids weeks shouldn't look like falling behind (task 010) |
+| 2026-12-22 | Quick/Custom lists come from the exercise table, grouped by `pattern` with a few overrides and an Other fallback | A hardcoded list silently hid 21 of 55 exercises (task 011) |
+| 2026-12-22 | Swap offers every exercise, current family first, instead of only that family | Any exercise is reachable from any preset, and close variants stay at the top (task 011) |
 
 ## Automation readiness
 
