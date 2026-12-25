@@ -34,6 +34,7 @@ import type {
   StressLog,
   SupplementLog,
   BonkCheckin,
+  BonkDrink,
   CaffeineLog,
   OralHealthLog,
   PullupLog,
@@ -213,6 +214,7 @@ const FLUSH_TABLE_TIER: Record<RemoteTable, number> = {
   day_notes: 3,
   workout_queue: 0,
   bonk_checkins: 3,
+  bonk_drinks: 3,
   user_settings: 0,
   pullup_logs: 0,
   phase_goals: 1,
@@ -294,6 +296,7 @@ const TABLE_TO_LOCAL: Record<SyncPullTable, keyof ReturnType<typeof getDb> & str
   day_notes: 'day_notes',
   workout_queue: 'workout_queue',
   bonk_checkins: 'bonk_checkins',
+  bonk_drinks: 'bonk_drinks',
   user_settings: 'user_settings',
 };
 
@@ -338,6 +341,7 @@ const ALL_TABLES: SyncPullTable[] = [
   'overwhelm_episodes',
   'day_notes',
   'bonk_checkins',
+  'bonk_drinks',
   'workout_queue',
 ];
 
@@ -538,6 +542,9 @@ async function persistRows(table: SyncPullTable, rows: RowPayload[]) {
       return;
     case 'day_notes':
       await db.day_notes.bulkPut(rows.map((r) => fromRemote<DayNote>(r)));
+      return;
+    case 'bonk_drinks':
+      await db.bonk_drinks.bulkPut(rows.map((r) => fromRemote<BonkDrink>(r)));
       return;
     case 'bonk_checkins':
       await db.bonk_checkins.bulkPut(rows.map((r) => fromRemote<BonkCheckin>(r)));

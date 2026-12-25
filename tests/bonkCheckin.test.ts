@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { bonkDayOptions, bonkPushPayload, buildBonkRow, defaultBonkDate, timeInputValue } from '@/lib/bonkCheckin';
+import {
+  bonkDayOptions,
+  bonkPushPayload,
+  buildBonkRow,
+  defaultBonkDate,
+  drinksSinceLastCheckin,
+  eveningTimeToIso,
+  timeInputValue,
+} from '@/lib/bonkCheckin';
 import { fromRemote } from '@/lib/syncCodec';
-import type { BonkCheckin } from '@/lib/types';
+import type { BonkCheckin, BonkDrink } from '@/lib/types';
 
 const at = (iso: string) => new Date(iso); // no zone suffix = local time
 
@@ -45,6 +53,22 @@ describe('buildBonkRow', () => {
     const no = buildBonkRow({ ...base, drank: false, drinks: 3, lastDrinkTime: '20:30', helped: ['food'] });
     expect(no).toEqual({ ...base, drank: false, helped: ['food'] });
     expect(buildBonkRow({ ...base, desire: 2, drank: false, helped: ['food'] })).not.toHaveProperty('helped');
+  });
+});
+
+describe('drinksSinceLastCheckin', () => {
+  const drink = (date: string, time: string): BonkDrink => ({ id: `${date}-${time}`, date, loggedAt: eveningTimeToIso(date, time) });
+  const checkin = (iso: string) => ({ loggedAt: at(iso).toISOString() });
+  const tonight = [drink('2026-12-01', '00:30'), drink('2026-12-01', '20:00'), drink('2026-12-01', '21:30')];
+
+  it('returns that day in time order, with after-midnight drinks last', () => {
+    const found = drinksSinceLastCheckin([...tonight, drink('2026-11-30', '21:00')], [], '2026-12-01');
+    expect(found.map((d) => d.id)).toEqual(['2026-12-01-20:00', '2026-12-01-21:30', '2026-12-01-00:30']);
+  });
+
+  it('leaves out drinks already covered by a check-in', () => {
+    const found = drinksSinceLastCheckin(tonight, [checkin('2026-12-01T12:00:00'), checkin('2026-12-01T21:00:00')], '2026-12-01');
+    expect(found.map((d) => d.id)).toEqual(['2026-12-01-21:30', '2026-12-01-00:30']);
   });
 });
 

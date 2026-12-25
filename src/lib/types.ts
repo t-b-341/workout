@@ -750,6 +750,16 @@ export type BonkCheckin = {
   note?: string;
 };
 
+/** One tapped drink (task 018). */
+export type BonkDrink = {
+  id: string;
+  userId?: string;
+  /** Local day it counts toward, YYYY-MM-DD. Before 5am is the day before. */
+  date: string;
+  /** ISO timestamp of the drink; can be corrected. */
+  loggedAt: string;
+};
+
 /** One free-text note per local calendar day. */
 export type DayNote = {
   id: string;

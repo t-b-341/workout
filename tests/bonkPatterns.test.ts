@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildBonkPatterns, classifyBonkDays, type BonkPatternsInput } from '@/lib/bonkPatterns';
 import { addDaysIso } from '@/lib/time';
-import type { BonkCheckin, SessionLog, SleepLog, StressLog } from '@/lib/types';
+import { eveningTimeToIso } from '@/lib/bonkCheckin';
+import type { BonkCheckin, BonkDrink, SessionLog, SleepLog, StressLog } from '@/lib/types';
 
 const local = (date: string, time: string) => new Date(`${date}T${time}:00`).toISOString();
 
@@ -14,12 +15,13 @@ const entry = (date: string, drank: boolean, time = '21:00', extra: Partial<Bonk
   ...(drank ? { drinks: 2 } : {}),
   ...extra,
 });
+const tap = (date: string, time: string): BonkDrink => ({ id: `d-${date}-${time}`, date, loggedAt: eveningTimeToIso(date, time) });
 const sleep = (date: string, sleepHours: number): SleepLog => ({ id: `s-${date}`, date, sleepHours, sleepQuality: 3 });
 const checkin = (date: string, extra: Partial<StressLog>): StressLog => ({
   id: `c-${date}-${extra.mood ?? ''}`, date, loggedAt: local(date, '10:00'), rating: 3, ...extra,
 });
 const patterns = (input: Partial<BonkPatternsInput>) =>
-  buildBonkPatterns({ today: '2026-12-20', entries: [], sleep: [], checkins: [], sessions: [], workDates: [], ...input });
+  buildBonkPatterns({ today: '2026-12-20', entries: [], drinks: [], sleep: [], checkins: [], sessions: [], workDates: [], ...input });
 
 /** `n` days ending 2026-12-10, so a month end can be crossed. */
 const days = (start: string, n: number) => Array.from({ length: n }, (_, i) => addDaysIso(start, i * 2));
@@ -44,6 +46,37 @@ describe('classifyBonkDays', () => {
       entry('2026-12-01', false, '22:00'),
     ]);
     expect(map.get('2026-12-01')).toEqual({ drank: true, drinks: 3 });
+  });
+});
+
+describe('tapped drinks', () => {
+  it('make a drinking day on their own, and beat a No', () => {
+    expect(classifyBonkDays([], [tap('2026-12-01', '20:00')]).get('2026-12-01')).toEqual({ drank: true, drinks: 1 });
+    expect(classifyBonkDays([entry('2026-12-01', false)], [tap('2026-12-01', '22:00')]).get('2026-12-01')).toEqual({ drank: true, drinks: 1 });
+  });
+
+  it('are not added to drinks on check-ins: the higher total counts', () => {
+    const three = ['20:00', '21:00', '22:00'].map((t) => tap('2026-12-01', t));
+    const total = (drinks: number) => classifyBonkDays([entry('2026-12-01', true, '23:00', { drinks })], three).get('2026-12-01')?.drinks;
+    expect(total(3)).toBe(3);
+    expect(total(2)).toBe(3);
+    expect(total(5)).toBe(5);
+  });
+
+  it('give drinks per drinking day and usual first and last times, across midnight', () => {
+    const ds = days('2026-12-01', 5);
+    const drinks = ds.flatMap((d, i) => [tap(d, `19:${i}0`), tap(d, i < 3 ? '00:30' : '23:00')]);
+    const p = patterns({ drinks });
+    expect(p.drinksPerDrinkingDay).toBe(2);
+    expect(p.usualFirstDrink).toBe('7:20pm');
+    expect(p.usualLastDrink).toBe('12:30am');
+  });
+
+  it('use the last drink time from a check-in too, and need 5 days', () => {
+    const ds = days('2026-12-01', 5);
+    const entries = ds.map((d) => entry(d, true, '23:30', { lastDrinkAt: eveningTimeToIso(d, '23:00') }));
+    expect(patterns({ entries })).toMatchObject({ usualFirstDrink: null, usualLastDrink: '11:00pm' });
+    expect(patterns({ entries: entries.slice(1) })).toMatchObject({ drinksPerDrinkingDay: null, usualLastDrink: null });
   });
 });
 

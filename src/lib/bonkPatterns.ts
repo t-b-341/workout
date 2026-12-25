@@ -2,10 +2,11 @@
  * Pure logic for the Bonk patterns card (task 017): how drinking and desire line up with
  * sleep, mood, energy, work and training over the last 30 days. Associations only.
  */
+import { format } from 'date-fns';
 import { BONK_DAY_START_HOUR } from '@/lib/bonkCheckin';
 import { groupByDate } from '@/lib/mood';
 import { addDaysIso } from '@/lib/time';
-import type { BonkCheckin, SessionLog, SleepLog, StressLog } from '@/lib/types';
+import type { BonkCheckin, BonkDrink, SessionLog, SleepLog, StressLog } from '@/lib/types';
 
 export const BONK_WINDOW_DAYS = 30;
 /** Fewest days (or entries) on each side before an average is shown. */
@@ -27,6 +28,8 @@ export type DesireSplit = { on: DesireAverage; off: DesireAverage };
 export type BonkPatternsInput = {
   today: string;
   entries: readonly BonkCheckin[];
+  /** Tapped drinks. */
+  drinks: readonly BonkDrink[];
   sleep: readonly SleepLog[];
   checkins: StressLog[];
   sessions: readonly SessionLog[];
@@ -39,6 +42,11 @@ export type BonkPatterns = {
   dryDays: number;
   /** Days in the window with no entry, or only an early No. */
   unknownDays: number;
+  /** The next three are null until there are enough days. */
+  drinksPerDrinkingDay: number | null;
+  /** Median clock time, e.g. "8:10pm". The first drink is only known from tapped drinks. */
+  usualFirstDrink: string | null;
+  usualLastDrink: string | null;
   comparisons: BonkComparison[];
   desire: {
     timeOfDay: Array<{ label: string } & DesireAverage>;
@@ -52,8 +60,14 @@ function mean(values: readonly number[]): number | null {
   return values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : null;
 }
 
-/** Days known to be drinking or no-drink days. Unknown days are absent. */
-export function classifyBonkDays(entries: readonly BonkCheckin[]): Map<string, BonkDay> {
+/**
+ * Days known to be drinking or no-drink days. Unknown days are absent.
+ * Check-ins and tapped drinks describe the same drinks, so the higher total counts, not the sum.
+ */
+export function classifyBonkDays(
+  entries: readonly BonkCheckin[],
+  drinks: readonly BonkDrink[] = [],
+): Map<string, BonkDay> {
   const days = new Map<string, BonkDay>();
   for (const e of entries) {
     const known = days.get(e.date);
@@ -63,7 +77,32 @@ export function classifyBonkDays(entries: readonly BonkCheckin[]): Map<string, B
       days.set(e.date, { drank: false, drinks: 0 });
     }
   }
+  const tapped = new Map<string, number>();
+  for (const d of drinks) tapped.set(d.date, (tapped.get(d.date) ?? 0) + 1);
+  for (const [date, count] of tapped) {
+    days.set(date, { drank: true, drinks: Math.max(count, days.get(date)?.drinks ?? 0) });
+  }
   return days;
+}
+
+/** Median clock time of one instant per day; times before 5am sort after the evening. */
+function usualTime(instants: readonly number[]): string | null {
+  if (instants.length < BONK_MIN_SAMPLES) return null;
+  const minutes = instants
+    .map((ms) => {
+      const d = new Date(ms);
+      return (d.getHours() + (d.getHours() < BONK_DAY_START_HOUR ? 24 : 0)) * 60 + d.getMinutes();
+    })
+    .sort((a, b) => a - b);
+  const mid = Math.floor(minutes.length / 2);
+  const median = minutes.length % 2 === 1 ? minutes[mid] : Math.round((minutes[mid - 1] + minutes[mid]) / 2);
+  return format(new Date(2026, 0, 1, 0, median), 'h:mmaaa');
+}
+
+function instantsByDay(rows: ReadonlyArray<{ date: string; at: string }>): number[][] {
+  const byDay = new Map<string, number[]>();
+  for (const { date, at } of rows) byDay.set(date, [...(byDay.get(date) ?? []), Date.parse(at)]);
+  return [...byDay.values()];
 }
 
 function desireAverage(entries: readonly BonkCheckin[]): DesireAverage | null {
@@ -98,10 +137,11 @@ function desireGroups(
     .sort((a, b) => b.avg - a.avg);
 }
 
-export function buildBonkPatterns({ today, entries, sleep, checkins, sessions, workDates }: BonkPatternsInput): BonkPatterns {
+export function buildBonkPatterns({ today, entries, drinks, sleep, checkins, sessions, workDates }: BonkPatternsInput): BonkPatterns {
   const start = addDaysIso(today, -(BONK_WINDOW_DAYS - 1));
   const recent = entries.filter((e) => e.date >= start && e.date <= today);
-  const days = [...classifyBonkDays(recent)];
+  const recentDrinks = drinks.filter((d) => d.date >= start && d.date <= today);
+  const days = [...classifyBonkDays(recent, recentDrinks)];
   const checkinsByDate = groupByDate(checkins);
   const sleepByDate = new Map(sleep.map((s) => [s.date, s.sleepHours]));
 
@@ -126,12 +166,18 @@ export function buildBonkPatterns({ today, entries, sleep, checkins, sessions, w
     ...checkins.filter((c) => c.workDay || c.tags?.includes('work')).map((c) => c.date),
   ]);
   const trained = new Set(sessions.filter((s) => s.completedAt && s.mode !== 'skip').map((s) => s.date));
-  const drinkingDays = days.filter(([, d]) => d.drank).length;
+  const drinksByDay = days.flatMap(([, d]) => (d.drank ? [d.drinks] : []));
+  const drinkingDays = drinksByDay.length;
+  const tapped = recentDrinks.map((d) => ({ date: d.date, at: d.loggedAt }));
+  const lastDrinks = recent.flatMap((e) => (e.lastDrinkAt ? [{ date: e.date, at: e.lastDrinkAt }] : []));
 
   return {
     drinkingDays,
     dryDays: days.length - drinkingDays,
     unknownDays: BONK_WINDOW_DAYS - days.length,
+    drinksPerDrinkingDay: drinkingDays >= BONK_MIN_SAMPLES ? mean(drinksByDay) : null,
+    usualFirstDrink: usualTime(instantsByDay(tapped).map((day) => Math.min(...day))),
+    usualLastDrink: usualTime(instantsByDay([...tapped, ...lastDrinks]).map((day) => Math.max(...day))),
     comparisons: (['sleep', 'mood', 'energy'] as const).map((key) => {
       const drinking = dayAverage(key, true);
       const dry = dayAverage(key, false);

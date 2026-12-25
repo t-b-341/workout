@@ -24,6 +24,7 @@ import type {
   StressLog,
   SupplementLog,
   BonkCheckin,
+  BonkDrink,
   CaffeineLog,
   OralHealthLog,
   PullupLog,
@@ -80,6 +81,7 @@ export type DirtyRow = {
     | 'day_notes'
     | 'workout_queue'
     | 'bonk_checkins'
+    | 'bonk_drinks'
     | 'user_settings';
   rowId: string;
   op: 'upsert' | 'delete';
@@ -123,6 +125,7 @@ export class WorkoutDB extends Dexie {
   day_notes!: Table<DayNote, string>;
   workout_queue!: Table<QueuedWorkout, string>;
   bonk_checkins!: Table<BonkCheckin, string>;
+  bonk_drinks!: Table<BonkDrink, string>;
   user_settings!: Table<UserSetting, string>;
   dirty!: Table<DirtyRow, string>;
   meta!: Table<{ key: string; value: unknown }, string>;
@@ -936,10 +939,14 @@ export class WorkoutDB extends Dexie {
     this.version(43).stores({
       bonk_checkins: 'id, userId, date, loggedAt, updatedAt',
     });
+    // v44 — task 018: tapped drinks.
+    this.version(44).stores({
+      bonk_drinks: 'id, userId, date, loggedAt, updatedAt',
+    });
   }
 }
 
-export const SCHEMA_VERSION = 43;
+export const SCHEMA_VERSION = 44;
 
 let _db: WorkoutDB | null = null;
 let _dbUserId: string | null = null;

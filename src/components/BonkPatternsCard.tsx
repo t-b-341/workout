@@ -10,7 +10,7 @@ import {
 } from '@/lib/bonkPatterns';
 import { getDb } from '@/lib/db';
 import { addDaysIso, todayIso } from '@/lib/time';
-import type { BonkCheckin } from '@/lib/types';
+import type { BonkCheckin, BonkDrink } from '@/lib/types';
 import { buildWorkdayLogsExport } from '@/lib/workday';
 
 const LABEL: Record<BonkComparison['key'], string> = {
@@ -40,7 +40,7 @@ function splitText(split: DesireSplit, on: string): string {
 }
 
 /** Last 30 days: how drinking and desire line up with sleep, mood, energy, work and training. */
-export function BonkPatternsCard({ entries }: { entries: BonkCheckin[] }) {
+export function BonkPatternsCard({ entries, drinks }: { entries: BonkCheckin[]; drinks: BonkDrink[] }) {
   const today = todayIso();
   const start = addDaysIso(today, -(BONK_WINDOW_DAYS - 1));
   const logs = useLiveQuery(async () => {
@@ -56,7 +56,12 @@ export function BonkPatternsCard({ entries }: { entries: BonkCheckin[] }) {
   }, [start]);
   if (!logs) return null;
 
-  const p = buildBonkPatterns({ today, entries, ...logs });
+  const p = buildBonkPatterns({ today, entries, drinks, ...logs });
+  const drinkLines = [
+    ...(p.drinksPerDrinkingDay != null ? [`Drinks per drinking day: ${p.drinksPerDrinkingDay.toFixed(1)}`] : []),
+    ...(p.usualFirstDrink ? [`Usual first drink: ${p.usualFirstDrink}`] : []),
+    ...(p.usualLastDrink ? [`Usual last drink: ${p.usualLastDrink}`] : []),
+  ];
   const desireLines = [
     ...p.desire.timeOfDay.map((g) => `In the ${g.label}: ${g.avg.toFixed(1)}`),
     ...p.desire.context.map((g) => `With “${g.label}”: ${g.avg.toFixed(1)}`),
@@ -106,6 +111,19 @@ export function BonkPatternsCard({ entries }: { entries: BonkCheckin[] }) {
           ))}
         </tbody>
       </table>
+
+      <div className="space-y-1">
+        <h3 className="text-sm text-zinc-300">When you drink</h3>
+        {drinkLines.length > 0 ? (
+          <ul className="space-y-1 text-sm text-zinc-400">
+            {drinkLines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-zinc-500">Shows once there are {BONK_MIN_SAMPLES} drinking days.</p>
+        )}
+      </div>
 
       <div className="space-y-1">
         <h3 className="text-sm text-zinc-300">Average desire to drink</h3>
