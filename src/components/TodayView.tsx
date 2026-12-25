@@ -9,9 +9,7 @@ import {
   useAllSets,
   useLifts,
   useActivePhaseGoal,
-  useMacroTrendAdvice,
   useMindfulnessForDate,
-  useDayNote,
   usePrescriptions,
   useReadinessForSession,
   useTemplates,
@@ -32,7 +30,6 @@ import type {
   TemplateId,
   TrainingPhaseMode,
 } from '@/lib/types';
-import { SUPPLEMENT_ITEMS, useSupplementsForDate } from '@/lib/supplements';
 import {
   durationHrForShift,
   useWorkdayForDate,
@@ -79,14 +76,13 @@ import { SessionContextDock } from './SessionContextDock';
 import { PageShell } from './PageShell';
 import { StartWorkoutButton, WorkoutStopwatchBar } from './WorkoutSessionTimer';
 import { MesoBoundaryPromptCard } from './MesoBoundaryPromptCard';
-import { MacroTrendCallout } from './MacroTrendCallout';
 import { GhostSessionPromptCard } from './GhostSessionPromptCard';
 import { MindfulnessTodayCard } from './MindfulnessTodayCard';
-import { DayNotesCard } from './DayNotesCard';
 import { WorkdayCard } from './WorkdayCard';
 import { KidsDayCard } from './KidsDayCard';
 import { useKidsDayForDate } from '@/lib/kidsDay';
-import { SupplementsCard } from './SupplementsCard';
+import { OralHealthYesterdayRow } from './OralHealthCard';
+import { SupplementsYesterdayRow } from './SupplementsCard';
 import { sortPrescriptionsWithFavoritesFirst, useFavoriteLiftIds } from '@/lib/favoriteLifts';
 import { sortTemplatesProgramOrder } from '@/lib/seed';
 import { QuickSessionView } from './QuickSessionView';
@@ -723,40 +719,6 @@ export function TodayView() {
   );
 }
 
-const MACRO_TREND_DISMISS_PREFIX = 'workout:macroTrendDismiss:';
-
-function MacroTrendTodayBanner() {
-  const date = todayIso();
-  const advice = useMacroTrendAdvice(date);
-  const storageKey = `${MACRO_TREND_DISMISS_PREFIX}${date}`;
-  const [dismissed, setDismissed] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return sessionStorage.getItem(storageKey) === '1';
-    } catch {
-      return false;
-    }
-  });
-
-  const dismiss = () => {
-    try {
-      sessionStorage.setItem(storageKey, '1');
-    } catch {
-      /* ignore */
-    }
-    setDismissed(true);
-  };
-
-  if (dismissed) return null;
-  return (
-    <MacroTrendCallout
-      advice={advice}
-      title="Fueling trend (recent days)"
-      onDismiss={dismiss}
-    />
-  );
-}
-
 function PhaseTransitionCard({
   phase,
   onDismiss,
@@ -836,12 +798,6 @@ function workdaySummary(shift: WorkdayShift | null): string {
   return `${label} · ${durationHrForShift(shift)} hr`;
 }
 
-function oneLinePreview(text: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  if (!flat) return 'Empty';
-  return flat.length > 80 ? `${flat.slice(0, 79)}…` : flat;
-}
-
 function TodayTrackers({
   session,
 }: {
@@ -853,34 +809,12 @@ function TodayTrackers({
   const mindfulnessToday = useMindfulnessForDate(session.date);
   const workday = useWorkdayForDate(date);
   const kidsDay = useKidsDayForDate(date)?.kidsDay ?? null;
-  const supplements = useSupplementsForDate(date);
-  const dayNote = useDayNote(date);
-  const macroAdvice = useMacroTrendAdvice(date);
-  const macroDismissed =
-    typeof window !== 'undefined' &&
-    (() => {
-      try {
-        return sessionStorage.getItem(`${MACRO_TREND_DISMISS_PREFIX}${date}`) === '1';
-      } catch {
-        return false;
-      }
-    })();
 
   const cardioSummary = cardio ? `${cardio.total} / ${cardio.target} min` : '…';
   const todayMindMin = (mindfulnessToday ?? []).reduce((sum, row) => sum + (row.durationMin ?? 0), 0);
   const mindfulnessSummary = mindfulnessWeek
     ? `${mindfulnessWeek.total} / ${mindfulnessWeek.target} min · ${todayMindMin} min today`
     : '…';
-  const supplementCount = supplements
-    ? SUPPLEMENT_ITEMS.filter(({ id }) => Boolean(supplements[id])).length
-    : 0;
-  const noteSummary = oneLinePreview(dayNote?.text ?? '');
-  const macroSummary =
-    macroAdvice === undefined
-      ? '…'
-      : macroDismissed
-        ? 'Dismissed'
-        : (macroAdvice.lines[0] ?? 'No hint');
 
   return (
     <div className="space-y-2">
@@ -908,18 +842,8 @@ function TodayTrackers({
       >
         <KidsDayCard date={date} />
       </CollapsibleCard>
-      <CollapsibleCard sectionId="supplements" title="Supplements" summary={`${supplementCount} of 4`}>
-        <SupplementsCard date={date} />
-      </CollapsibleCard>
-      <CollapsibleCard sectionId="notes" title="Day's notes" summary={noteSummary}>
-        <DayNotesCard date={date} />
-      </CollapsibleCard>
-      <CollapsibleCard sectionId="macro" title="Macro trend hint" summary={macroSummary}>
-        <MacroTrendTodayBanner />
-        {macroAdvice !== undefined && (macroDismissed || macroAdvice.lines.length === 0) && (
-          <p className="px-1 pt-1 text-sm text-zinc-500">No fueling hint right now.</p>
-        )}
-      </CollapsibleCard>
+      <SupplementsYesterdayRow sectionId="supplements" />
+      <OralHealthYesterdayRow />
     </div>
   );
 }

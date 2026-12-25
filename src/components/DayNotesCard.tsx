@@ -55,7 +55,7 @@ export function DayNotesCard({ date }: Props) {
         <div className="text-sm font-medium">Day&apos;s notes</div>
         <p className="text-xs text-zinc-500 mt-1">
           Energy, what you&apos;re craving (e.g. &quot;want to deadlift&quot;), or &quot;not feeling it&quot;. Included in
-          your export. Rate your mood with Check in.
+          your export. Rate your mood with Check in on Today.
         </p>
       </div>
       <DayNotesEditor key={date} date={date} stored={stored} />
