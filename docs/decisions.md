@@ -26,6 +26,7 @@ Append new rows; don't edit old ones.
 | 2026-12-24 | Bonk patterns need 5 days on each side, and never feed the recovery score or prescriptions | Tristian wants to spot patterns; small samples would mislead (task 017) |
 | 2026-12-24 | A day's drinks are the higher of tapped drinks and drinks on check-ins, not the sum | Both describe the same drinks (task 018) |
 | 2026-12-24 | The + 1 drink button sits in the Bonk sheet, not on Today | Tristian picked it: two taps, but hard to hit by accident, and the top row stays at three buttons (task 018) |
+| 2026-12-25 | Kids day is asked once a day beside School load; the stress-check checkbox and the `kids` tag are gone | It describes the whole day, so asking at every check-in was noise. No is saved, so it isn't asked again (task 019) |
 
 ## Automation readiness
 

@@ -56,35 +56,54 @@ test.describe('check in and train', () => {
     await answerCore(page, { Energy: 4 });
     await expect(save).toBeDisabled();
     await sheet(page).getByRole('button', { name: 'Light', exact: true }).click();
+    await expect(save).toBeDisabled();
+    await section(page, 'Kids day').getByRole('button', { name: 'Yes', exact: true }).click();
     await expectNoHorizontalOverflow(page);
     await save.click();
 
     await expect(sheet(page)).toBeHidden();
     await expect(page.getByTestId('checkin-status')).toContainText('Last check-in 10:00am · mood 3 · energy 4');
     await expect.poll(async () => (await stored(page, 'stress_logs')).length).toBe(1);
-    expect((await stored(page, 'stress_logs'))[0]).toMatchObject({ mood: 3, energy: 4, rating: 3, school_load: 1, sleep_hours: 7.5 });
+    expect((await stored(page, 'stress_logs'))[0]).toMatchObject({ mood: 3, energy: 4, rating: 3, school_load: 1, kids_day: true, sleep_hours: 7.5 });
     expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
+  });
+
+  test('kids day is asked once a day, not with every check-in', async ({ page }) => {
+    await openSheet(page, 'Check in');
+    await answerCore(page);
+    await sheet(page).getByRole('button', { name: 'None', exact: true }).click();
+    await section(page, 'Kids day').getByRole('button', { name: 'No', exact: true }).click();
+    await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(sheet(page)).toBeHidden();
+    await expect.poll(async () => (await stored(page, 'stress_logs'))[0]?.kids_day).toBe(false);
+
+    await openSheet(page, 'Check in');
+    await expect(section(page, 'Core')).toBeVisible();
+    await expect(section(page, 'Kids day')).toHaveCount(0);
+    await expect(sheet(page).getByRole('button', { name: 'kids', exact: true })).toHaveCount(0);
   });
 
   test('Train after a fresh check-in asks only the training questions', async ({ page }) => {
     await openSheet(page, 'Check in');
     await answerCore(page);
     await sheet(page).getByRole('button', { name: 'None', exact: true }).click();
+    await section(page, 'Kids day').getByRole('button', { name: 'No', exact: true }).click();
     await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
     await expect(sheet(page)).toBeHidden();
 
     await openSheet(page, 'Train');
     await expect(section(page, 'Training')).toBeVisible();
-    for (const name of ['Core', 'School load', 'Sleep', 'Optional']) await expect(section(page, name)).toHaveCount(0);
+    for (const name of ['Core', 'School load', 'Kids day', 'Sleep', 'Optional']) await expect(section(page, name)).toHaveCount(0);
   });
 
   test('Train without a check-in asks everything, then the session starts', async ({ page }) => {
     const errors = collectPageErrors(page);
     await expectReadinessNeeded(page, 'U1');
     await openSheet(page, 'Train');
-    for (const name of ['Core', 'School load', 'Sleep', 'Training']) await expect(section(page, name)).toBeVisible();
+    for (const name of ['Core', 'School load', 'Kids day', 'Sleep', 'Training']) await expect(section(page, name)).toBeVisible();
     await answerCore(page);
     await section(page, 'School load').getByRole('button', { name: 'None', exact: true }).click();
+    await section(page, 'Kids day').getByRole('button', { name: 'No', exact: true }).click();
     await rate(page, 'Soreness', 1);
     await rate(page, 'Want to train', 5);
     await section(page, 'Training').getByRole('button', { name: 'No', exact: true }).click();
@@ -104,6 +123,7 @@ test.describe('check in and train', () => {
     await openSheet(page, 'Check in');
     await answerCore(page, { Mood: 2 });
     await sheet(page).getByRole('button', { name: 'None', exact: true }).click();
+    await section(page, 'Kids day').getByRole('button', { name: 'No', exact: true }).click();
     await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
     await expect(sheet(page).getByRole('button', { name: 'Thought record' })).toBeVisible();
     await expect(sheet(page).getByRole('button', { name: 'Overwhelm protocol' })).toBeVisible();

@@ -2024,7 +2024,6 @@ function StressSection({
 }) {
   const [rating, setRating] = useState<1 | 2 | 3 | 4 | 5>(3);
   const [commentDraft, setCommentDraft] = useState('');
-  const [kidsDay, setKidsDay] = useState(false);
   const [workDay, setWorkDay] = useState(false);
   const [showThoughtRecord, setShowThoughtRecord] = useState(false);
   const [thoughtRecordPromptDismissed, setThoughtRecordPromptDismissed] = useState(false);
@@ -2051,14 +2050,12 @@ function StressSection({
       loggedAt: new Date().toISOString(),
       rating,
       ...(trimmed ? { comment: trimmed } : {}),
-      ...(kidsDay ? { kidsDay: true } : {}),
       ...(workDay ? { workDay: true } : {}),
     });
     await flushDirty().catch(() => {});
     setLastLoggedRating(rating);
     setLastSavedStressLogId(id);
     setCommentDraft('');
-    setKidsDay(false);
     setWorkDay(false);
   }
 
@@ -2142,15 +2139,6 @@ function StressSection({
           ))}
         </ul>
       </div>
-      <label className="flex items-center gap-2 text-xs text-zinc-400 cursor-pointer w-fit">
-        <input
-          type="checkbox"
-          checked={kidsDay}
-          onChange={(ev) => setKidsDay(ev.target.checked)}
-          className="rounded border-zinc-600 bg-zinc-950 accent-amber-500"
-        />
-        Kids day?
-      </label>
       <label className="flex items-center gap-2 text-xs text-zinc-400 cursor-pointer w-fit">
         <input
           type="checkbox"
