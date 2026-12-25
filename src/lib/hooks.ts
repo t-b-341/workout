@@ -32,6 +32,7 @@ import type {
   StressLog,
   DayNote,
   SupplementLog,
+  BonkCheckin,
   CaffeineLog,
   OralHealthLog,
   PullupLog,
@@ -446,6 +447,11 @@ export function useCaffeineLogsForDate(
       .sortBy('loggedAt'),
     [date],
   );
+}
+
+/** Newest first. */
+export function useAllBonkCheckins(): BonkCheckin[] | undefined {
+  return useLiveQuery(() => getDb().bonk_checkins.orderBy('loggedAt').reverse().toArray(), []);
 }
 
 export function useAllCaffeineLogs(): CaffeineLog[] | undefined {

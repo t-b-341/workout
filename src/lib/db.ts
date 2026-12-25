@@ -23,6 +23,7 @@ import type {
   StoicMoment,
   StressLog,
   SupplementLog,
+  BonkCheckin,
   CaffeineLog,
   OralHealthLog,
   PullupLog,
@@ -78,6 +79,7 @@ export type DirtyRow = {
     | 'overwhelm_episodes'
     | 'day_notes'
     | 'workout_queue'
+    | 'bonk_checkins'
     | 'user_settings';
   rowId: string;
   op: 'upsert' | 'delete';
@@ -120,6 +122,7 @@ export class WorkoutDB extends Dexie {
   overwhelm_episodes!: Table<OverwhelmEpisode, string>;
   day_notes!: Table<DayNote, string>;
   workout_queue!: Table<QueuedWorkout, string>;
+  bonk_checkins!: Table<BonkCheckin, string>;
   user_settings!: Table<UserSetting, string>;
   dirty!: Table<DirtyRow, string>;
   meta!: Table<{ key: string; value: unknown }, string>;
@@ -929,10 +932,14 @@ export class WorkoutDB extends Dexie {
       );
       await db.meta.bulkDelete(legacy.map((row) => row.key));
     });
+    // v43 — task 017: Bonk Check-in.
+    this.version(43).stores({
+      bonk_checkins: 'id, userId, date, loggedAt, updatedAt',
+    });
   }
 }
 
-export const SCHEMA_VERSION = 42;
+export const SCHEMA_VERSION = 43;
 
 let _db: WorkoutDB | null = null;
 let _dbUserId: string | null = null;

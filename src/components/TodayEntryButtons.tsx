@@ -1,14 +1,19 @@
 'use client';
 
-/** Today's entry points: Check in (mood) and Quick Session side by side, then Train (tasks 006, 016), plus a one-line status. */
+const SIDE_BY_SIDE =
+  'flex-1 min-w-0 h-14 px-1 rounded-2xl bg-zinc-800 border border-zinc-700 text-zinc-100 text-base font-semibold leading-tight';
+
+/** Today's entry points: Check in (mood), Bonk Check-in and Quick Session side by side, then Train (tasks 006, 016, 017), plus a one-line status. */
 export function TodayEntryButtons({
   onCheckIn,
+  onBonkCheckIn,
   onQuickSession,
   onTrain,
   trainLabel,
   statusLine,
 }: {
   onCheckIn: () => void;
+  onBonkCheckIn: () => void;
   /** null hides Quick Session (e.g. while today's workout is under way). */
   onQuickSession: (() => void) | null;
   onTrain: () => void;
@@ -22,15 +27,18 @@ export function TodayEntryButtons({
         <button
           type="button"
           onClick={onCheckIn}
-          className="flex-1 min-w-0 h-14 rounded-2xl bg-zinc-800 border border-zinc-700 text-zinc-100 text-base font-semibold"
+          className={SIDE_BY_SIDE}
         >
           Check in
+        </button>
+        <button type="button" onClick={onBonkCheckIn} className={SIDE_BY_SIDE}>
+          Bonk Check-in
         </button>
         {onQuickSession && (
           <button
             type="button"
             onClick={onQuickSession}
-            className="flex-1 min-w-0 h-14 rounded-2xl bg-zinc-800 border border-zinc-700 text-zinc-100 text-base font-semibold"
+            className={SIDE_BY_SIDE}
           >
             Quick Session
           </button>

@@ -23,6 +23,7 @@ import {
   useHistoryGoalSets,
   useLifts,
   useTemplates,
+  useAllBonkCheckins,
   useAllCaffeineLogs,
   useAllSupplementLogs,
 } from '@/lib/hooks';
@@ -55,6 +56,7 @@ import { Sparkline, MiniBars, ProgressLineChart } from './Sparkline';
 import { ReadinessSummary } from './ReadinessSummary';
 import { SessionEditSheet } from './SessionEditSheet';
 import { NutritionLogEditSheet } from './NutritionLogEditSheet';
+import { BonkHistory } from './BonkHistory';
 import { HydrationLogEditSheet } from './HydrationLogEditSheet';
 import { BodyweightLogEditSheet } from './BodyweightLogEditSheet';
 import { BodyMeasurementLogEditSheet } from './BodyMeasurementLogEditSheet';
@@ -108,6 +110,7 @@ type Tab =
   | 'diet'
   | 'supplements'
   | 'caffeine'
+  | 'bonk'
   | 'hydration'
   | 'injuries'
   | 'hrv'
@@ -128,6 +131,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'diet', label: 'Diet' },
   { id: 'supplements', label: 'Supplements' },
   { id: 'caffeine', label: 'Caffeine' },
+  { id: 'bonk', label: 'Bonk' },
   { id: 'hydration', label: 'Hydration' },
   { id: 'injuries', label: 'Injuries' },
   { id: 'hrv', label: 'HRV' },
@@ -204,6 +208,7 @@ export function HistoryView() {
   const episodes = useAllInjuryEpisodes();
   const mindfulness = useAllMindfulness();
   const allCaffeine = useAllCaffeineLogs();
+  const bonkCheckins = useAllBonkCheckins();
   const supplementLogs = useAllSupplementLogs();
   const wellnessTargets = useWellnessTargets();
   const wkTargets = wellnessTargets ?? defaultWellnessTargets();
@@ -226,6 +231,7 @@ export function HistoryView() {
     !episodes ||
     !mindfulness ||
     allCaffeine === undefined ||
+    bonkCheckins === undefined ||
     supplementLogs === undefined
   ) {
     return <div className="p-6 text-zinc-500">Loading…</div>;
@@ -298,6 +304,7 @@ export function HistoryView() {
       {tab === 'caffeine' && (
         <CaffeineHistoryView logs={allCaffeine ?? []} />
       )}
+      {tab === 'bonk' && <BonkHistory entries={bonkCheckins} />}
       {tab === 'hydration' && <HydrationList logs={hydration} />}
       {tab === 'injuries' && <InjuriesList episodes={episodes} />}
       {tab === 'hrv' && <HrvList readiness={readiness} />}

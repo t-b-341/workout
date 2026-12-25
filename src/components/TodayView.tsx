@@ -55,6 +55,7 @@ import {
   type SessionFinishHighlights,
 } from '@/lib/stats';
 import { buildSessionRecapPayload, type SessionRecapPayload } from '@/lib/sessionRecap';
+import { BonkCheckInSheet } from './BonkCheckInSheet';
 import { CheckInSheet } from './CheckInSheet';
 import { TodayEntryButtons } from './TodayEntryButtons';
 import { checkinStatusLine } from '@/lib/checkinFlow';
@@ -125,7 +126,7 @@ export function TodayView() {
   const [quickMode, setQuickMode] = useState(false);
   const [showStoicMoment, setShowStoicMoment] = useState(false);
   const [showOverwhelmProtocol, setShowOverwhelmProtocol] = useState(false);
-  const [checkinSheet, setCheckinSheet] = useState<'checkin' | 'train' | null>(null);
+  const [checkinSheet, setCheckinSheet] = useState<'checkin' | 'bonk' | 'train' | null>(null);
   const todaysCheckins = useStressForDate(todayIso());
   const [recoveryPromptSessionId, setRecoveryPromptSessionId] = useState<string | null>(null);
   const hidePrescribed = useHidePrescribed();
@@ -332,6 +333,7 @@ export function TodayView() {
       <SyncStatusBar />
       <TodayEntryButtons
         onCheckIn={() => setCheckinSheet('checkin')}
+        onBonkCheckIn={() => setCheckinSheet('bonk')}
         onQuickSession={
           !session.startedAt && !session.completedAt && (hidePrescribed || !sundayGateActive)
             ? () => setQuickMode(true)
@@ -706,6 +708,7 @@ export function TodayView() {
         <OverwhelmProtocol onClose={() => setShowOverwhelmProtocol(false)} />
       )}
       {checkinSheet === 'checkin' && <CheckInSheet mode="checkin" onClose={() => setCheckinSheet(null)} />}
+      {checkinSheet === 'bonk' && <BonkCheckInSheet onClose={() => setCheckinSheet(null)} />}
       {checkinSheet === 'train' && (
         <CheckInSheet
           mode="train"

@@ -727,6 +727,29 @@ export type StressLog = {
   tags?: string[];
 };
 
+/** Bonk Check-in (task 017): desire to drink and any drinks. Several a day are fine. */
+export type BonkCheckin = {
+  id: string;
+  userId?: string;
+  /** Local day it is about, YYYY-MM-DD. Before 5am defaults to the day before. */
+  date: string;
+  /** ISO timestamp when logged. */
+  loggedAt: string;
+  /** 1 = none, 5 = very strong. */
+  desire: 1 | 2 | 3 | 4 | 5;
+  /** Any alcohol since the previous Bonk Check-in. */
+  drank: boolean;
+  /** Standard drinks; only when `drank`. */
+  drinks?: number;
+  /** ISO timestamp of the last drink; only when `drank`. */
+  lastDrinkAt?: string;
+  /** What helped not drink; only when not `drank`. */
+  helped?: string[];
+  /** What was going on. */
+  context?: string[];
+  note?: string;
+};
+
 /** One free-text note per local calendar day. */
 export type DayNote = {
   id: string;

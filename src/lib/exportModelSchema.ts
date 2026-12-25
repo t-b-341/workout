@@ -5,6 +5,7 @@ import type { DirtyRow } from './db';
  * (independent of Dexie `SCHEMA_VERSION`).
  *
  * Changelog:
+ * - 32: `bonk_checkins[]` added. Payload `schemaVersion` is 42.
  * - 31: `day_notes[]` added. New relationship check-ins no longer carry
  *   `moodState` / `anxietyLevel`, and `connectionRating` is absent when skipped. Payload
  *   `schemaVersion` is 41.
@@ -15,7 +16,7 @@ import type { DirtyRow } from './db';
  * - 30: `stress_logs[]` (general check-in) adds mood, energy, focus, irritability, schoolLoad, sleepHours, tags; `readiness_logs[]`
  *   adds painSite. All are null when not logged. Payload `schemaVersion` is 40.
  */
-export const EXPORT_SCHEMA_VERSION = 31;
+export const EXPORT_SCHEMA_VERSION = 32;
 import {
   NUTRITION_DAY_TYPES,
   SESSION_LABEL_TYPES,
@@ -470,6 +471,23 @@ function dayNoteFields(): SchemaEntry {
   };
 }
 
+function bonkCheckinFields(): SchemaEntry {
+  return {
+    fields: {
+      id: 'string',
+      date: 'YYYY-MM-DD (the day it is about; before 5am defaults to the day before)',
+      loggedAt: 'ISO timestamp',
+      desire: '1–5 (desire to drink; 1 = none, 5 = very strong)',
+      drank: 'boolean (any alcohol since the previous entry; days with no entry are unknown, not alcohol-free)',
+      drinks: 'number | absent (standard drinks; only when drank)',
+      lastDrinkAt: 'ISO timestamp | absent',
+      helped: 'string[] | absent (what helped not drink)',
+      context: 'string[] | absent (what was going on)',
+      note: 'string | absent',
+    },
+  };
+}
+
 function stoicCheckinFields(): SchemaEntry {
   return {
     fields: {
@@ -642,6 +660,7 @@ export function buildExportSchemaDocumentation(): Record<string, SchemaEntry> {
     recovery_scores: recoveryScoreFields(),
     stress_logs: stressFields(),
     day_notes: dayNoteFields(),
+    bonk_checkins: bonkCheckinFields(),
     cbt_thought_records: cbtThoughtRecordFields(),
     stoic_checkins: stoicCheckinFields(),
     mindfulness_logs: mindfulnessFields(),
