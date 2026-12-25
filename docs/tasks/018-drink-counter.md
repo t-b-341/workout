@@ -44,7 +44,7 @@ Ready for review
 
 ## Review notes
 
-- The migration `20261225014939_bonk_drinks.sql` is not yet applied to live Supabase. The browser tests use the stub.
+- `20261225020020_bonk_drinks.sql` was applied to live Supabase on 2026-12-24 (Chicago), before merging. The table, access rules, trigger and realtime were checked there. Syncing from the app to the live table has not been tested; the browser tests use the stub.
 
 ## Lessons
 
