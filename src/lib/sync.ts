@@ -6,6 +6,7 @@ import { getDb, type DirtyRow } from './db';
 import { offerDeleteUndo, type UndoRemoteTable } from './deleteUndoCoordinator';
 import { createClient } from './supabase/client';
 import { LIFTS, PRESCRIPTIONS, TEMPLATES } from './seed';
+import { bonkPushPayload } from './bonkCheckin';
 import { fromRemote, toRemote } from './syncCodec';
 import { clearFlushFailures, recordFlushFailures, recordSyncError } from './syncDiagnostics';
 import { fetchAllPages } from './syncPaging';
@@ -32,6 +33,7 @@ import type {
   StoicMoment,
   StressLog,
   SupplementLog,
+  BonkCheckin,
   CaffeineLog,
   OralHealthLog,
   PullupLog,
@@ -210,6 +212,7 @@ const FLUSH_TABLE_TIER: Record<RemoteTable, number> = {
   overwhelm_episodes: 0,
   day_notes: 3,
   workout_queue: 0,
+  bonk_checkins: 3,
   user_settings: 0,
   pullup_logs: 0,
   phase_goals: 1,
@@ -290,6 +293,7 @@ const TABLE_TO_LOCAL: Record<SyncPullTable, keyof ReturnType<typeof getDb> & str
   overwhelm_episodes: 'overwhelm_episodes',
   day_notes: 'day_notes',
   workout_queue: 'workout_queue',
+  bonk_checkins: 'bonk_checkins',
   user_settings: 'user_settings',
 };
 
@@ -333,6 +337,7 @@ const ALL_TABLES: SyncPullTable[] = [
   'quick_loadouts',
   'overwhelm_episodes',
   'day_notes',
+  'bonk_checkins',
   'workout_queue',
 ];
 
@@ -533,6 +538,9 @@ async function persistRows(table: SyncPullTable, rows: RowPayload[]) {
       return;
     case 'day_notes':
       await db.day_notes.bulkPut(rows.map((r) => fromRemote<DayNote>(r)));
+      return;
+    case 'bonk_checkins':
+      await db.bonk_checkins.bulkPut(rows.map((r) => fromRemote<BonkCheckin>(r)));
       return;
     case 'workout_queue':
       await db.workout_queue.bulkPut(rows.map((r) => fromRemote<QueuedWorkout>(r)));
@@ -867,7 +875,9 @@ async function pushOne(item: DirtyRow, authUserId: string | null): Promise<Error
   const payload = withUserIdRemote(
     item.table === 'readiness_logs'
       ? readinessPushPayload(rest as ReadinessLog)
-      : (toRemote(rest) as Record<string, unknown>),
+      : item.table === 'bonk_checkins'
+        ? bonkPushPayload(rest as BonkCheckin)
+        : (toRemote(rest) as Record<string, unknown>),
     authUserId,
   );
   if (typeof payload.id === 'string') {

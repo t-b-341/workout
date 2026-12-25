@@ -21,6 +21,9 @@ Append new rows; don't edit old ones.
 | 2026-12-23 | Synced settings are switched off, never deleted | A pull only sees changed rows, so another device would miss a delete (task 014) |
 | 2026-12-23 | A full pull leaves alone any row that is queued, or was uploaded after it asked the server, in every table | The server's answer is older than that change; it could drop a new row or bring back a deleted one (task 014) |
 | 2026-12-23 | Quick Session sits beside Check in at the top of Today, not inside More | Tristian wants both one tap away; side by side adds no height, so Start workout stays above the nav (task 016) |
+| 2026-12-24 | Bonk Check-ins get their own table, not fields on `stress_logs` | Every row there needs a stress rating, so they would skew stress averages and the recovery score (task 017) |
+| 2026-12-24 | A No counts as a no-drink day only when logged from 8pm or afterwards; other days are unknown | A No at noon says nothing about the evening, and a missing entry isn't an alcohol-free day (task 017) |
+| 2026-12-24 | Bonk patterns need 5 days on each side, and never feed the recovery score or prescriptions | Tristian wants to spot patterns; small samples would mislead (task 017) |
 
 ## Automation readiness
 

@@ -25,7 +25,7 @@ A **Bonk Check-in** button on Today opens a sheet.
 | Note | one line | no |
 
 - **Day:** today by default, or yesterday before 5am. A Today / Last night switch changes it.
-- **Button placement:** beside Check in and Quick Session, three across, with labels wrapping to two lines. Task 016 rejected another stacked row because it pushes Start workout toward the nav on an iPhone 12.
+- **Button placement:** beside Check in and Quick Session, three across; labels wrap to two lines if a narrow screen needs it. Task 016 rejected another stacked row because it pushes Start workout toward the nav on an iPhone 12.
 - History lists the entries by day, with edit and delete (existing undo banner).
 - Entries sync and are in the JSON export.
 
@@ -61,13 +61,13 @@ Test first for the logic.
 
 ## Done when
 
-- [ ] A No entry saves with two answers; a Yes also needs a count
-- [ ] An entry survives a reload and syncs through the e2e stub
-- [ ] Start workout stays above the nav on iPhone 12 (existing fold test)
-- [ ] Patterns tests cover: unknown days, the noon No, several entries a day, the 5-day minimum, next-day lookup across a month end
-- [ ] Recovery score tests unchanged and passing
-- [ ] `npm run check` passes
-- [ ] `npm run test:e2e` passes
+- [x] A No entry saves with two answers; a Yes also needs a count
+- [x] An entry survives a reload and syncs through the e2e stub
+- [x] Start workout stays above the nav on iPhone 12 (existing fold test)
+- [x] Patterns tests cover: unknown days, the noon No, several entries a day, the 5-day minimum, next-day lookup across a month end
+- [x] Recovery score tests unchanged and passing
+- [x] `npm run check` passes
+- [x] `npm run test:e2e` passes
 
 ## Files likely touched
 
@@ -75,8 +75,10 @@ src/lib/{types,db,sync,hooks,exportLocalDump,exportModelSchema}.ts, src/lib/bonk
 
 ## Status
 
-Waiting for approval of this design
+Ready for review
 
 ## Review notes
+
+- The migration `20261225010635_bonk_checkins.sql` has not been applied to live Supabase or run against a real Postgres. The browser tests use the stub.
 
 ## Lessons

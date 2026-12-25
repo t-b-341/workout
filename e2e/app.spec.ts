@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { E2E_USER_ID } from '../src/lib/supabase/e2eStub';
 import {
+  bonkButton,
   collectPageErrors,
   countDexieRows,
   expectNoHorizontalOverflow,
@@ -397,6 +398,7 @@ test.describe('signed-in app', () => {
     await page.goto('/');
 
     await expectTappableWithoutScrolling(page, page.getByRole('button', { name: 'Check in', exact: true }), 'Check in');
+    await expectTappableWithoutScrolling(page, bonkButton(page), 'Bonk Check-in');
     await expectTappableWithoutScrolling(page, quickSessionButton(page), 'Quick Session');
     await expectTappableWithoutScrolling(page, trainButton(page), 'Train');
     await openMore(page);
@@ -467,6 +469,7 @@ test.describe('signed-in app', () => {
       await page.evaluate(() => document.fonts.ready);
       const checkIn = page.getByRole('button', { name: 'Check in', exact: true });
       await expectTappableWithoutScrolling(page, checkIn, 'Check in');
+      await expectTappableWithoutScrolling(page, bonkButton(page), 'Bonk Check-in');
       await expectTappableWithoutScrolling(page, quickSessionButton(page), 'Quick Session');
       await expectTappableWithoutScrolling(page, trainButton(page), 'Train');
 
@@ -859,7 +862,7 @@ test.describe('signed-in app', () => {
           req.onerror = () => reject(req.error);
         });
       const current = await done(indexedDB.open(name));
-      const names = [...current.objectStoreNames].filter((n) => n !== 'day_notes' && n !== 'workout_queue');
+      const names = [...current.objectStoreNames].filter((n) => !['day_notes', 'workout_queue', 'bonk_checkins'].includes(n));
       const tx = current.transaction(names);
       const stores = await Promise.all(
         names.map(async (n) => {
@@ -961,7 +964,7 @@ test.describe('signed-in app', () => {
     const tabHeights = await tablist.getByRole('tab').evaluateAll((els) =>
       els.map((el) => Math.round(el.getBoundingClientRect().height)),
     );
-    expect(tabHeights).toHaveLength(16);
+    expect(tabHeights).toHaveLength(17);
     for (const height of tabHeights) expect(height).toBeGreaterThanOrEqual(44);
 
     const scrolled = await tablist.evaluate((el) => {

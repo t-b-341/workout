@@ -198,3 +198,8 @@ export async function serverSettings(page: Page): Promise<Record<string, unknown
   const rows = JSON.parse(raw) as { id: string; value: unknown }[];
   return Object.fromEntries(rows.map((row) => [row.id.slice(E2E_USER_ID.length + 1), row.value]));
 }
+
+/** Bonk Check-in on Today, beside Check in (task 017). */
+export function bonkButton(page: Page) {
+  return page.getByTestId('today-entry').getByRole('button', { name: 'Bonk Check-in', exact: true });
+}

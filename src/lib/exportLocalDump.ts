@@ -56,6 +56,7 @@ import type {
   RelationshipCheckin,
   NamedMesocycle,
   SupplementLog,
+  BonkCheckin,
   CaffeineLog,
   OralHealthLog,
   PullupLog,
@@ -78,7 +79,7 @@ import { todayIso } from './time';
  * Export payload schema — bump when top-level export shape changes.
  * 39: `recovery_scores[]` — missing pillar and composite scores are null, not a placeholder 60.
  */
-const FULL_LOCAL_EXPORT_SCHEMA_VERSION = 41;
+const FULL_LOCAL_EXPORT_SCHEMA_VERSION = 42;
 
 const MEANINGFUL_META_PREFIXES = [
   'workout:supplements:v1:',
@@ -392,6 +393,7 @@ export type FullLocalExport = {
   /** Supplement checklist rows from synced `supplement_logs` Dexie table. */
   supplement_logs: SupplementLogExport[];
   caffeine_logs: CaffeineLog[];
+  bonk_checkins: BonkCheckin[];
   pullup_logs: PullupLog[];
   oral_health_logs: OralHealthLog[];
   training_checklist: TrainingChecklistItem[];
@@ -779,6 +781,7 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
     })),
   ];
   const supplementRows = await db.supplement_logs.orderBy('date').toArray();
+  const bonk_checkins = await db.bonk_checkins.orderBy('loggedAt').toArray();
   const caffeine_logs = (await db.caffeine_logs.toArray())
     .sort((a, b) => a.loggedAt.localeCompare(b.loggedAt));
   const oral_health_logs = (await db.oral_health_logs.toArray())
@@ -1046,6 +1049,7 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
     workday_logs,
     supplement_logs,
     caffeine_logs,
+    bonk_checkins,
     pullup_logs,
     oral_health_logs,
     training_checklist,
