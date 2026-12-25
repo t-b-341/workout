@@ -707,7 +707,7 @@ export type StressLog = {
   rating: 1 | 2 | 3 | 4 | 5;
   /** Optional note with this check-in. */
   comment?: string;
-  /** Heavy parenting / kids-load day. */
+  /** Heavy parenting / kids-load day. Asked once per local day; `false` = answered No. */
   kidsDay?: boolean;
   /** Work shift logged on this check-in. */
   workDay?: boolean;
@@ -723,7 +723,7 @@ export type StressLog = {
   schoolLoad?: 0 | 1 | 2 | 3;
   /** Hours slept last night (asked once per local day). */
   sleepHours?: number;
-  /** Free-text tags; the app offers school, work, kids, sleep, Sarah. */
+  /** Free-text tags; the app offers school, work, sleep, Sarah (older rows may have kids). */
   tags?: string[];
 };
 
