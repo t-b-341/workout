@@ -2,6 +2,7 @@
 
 import { getDb } from './db';
 import type { SupplementLogExport } from './supplements';
+import { buildKidsDayLogsExport } from './kidsDay';
 import { buildWorkdayLogsExport } from './workday';
 import { SETTING_KEYS, WORKDAY_SETTING_PREFIX } from './settingsCarry';
 import {
@@ -80,7 +81,7 @@ import { todayIso } from './time';
  * Export payload schema — bump when top-level export shape changes.
  * 39: `recovery_scores[]` — missing pillar and composite scores are null, not a placeholder 60.
  */
-const FULL_LOCAL_EXPORT_SCHEMA_VERSION = 43;
+const FULL_LOCAL_EXPORT_SCHEMA_VERSION = 44;
 
 const MEANINGFUL_META_PREFIXES = [
   'workout:supplements:v1:',
@@ -391,6 +392,8 @@ export type FullLocalExport = {
   user_goals: ExportedUserGoal[];
   /** Work shift checklist entries (`workout:workday:v1:*` settings). */
   workday_logs: ReturnType<typeof buildWorkdayLogsExport>;
+  /** Kids day answers, one per day (`workout:kidsday:v1:*` settings, or older check-in rows). */
+  kids_day_logs: ReturnType<typeof buildKidsDayLogsExport>;
   /** Supplement checklist rows from synced `supplement_logs` Dexie table. */
   supplement_logs: SupplementLogExport[];
   caffeine_logs: CaffeineLog[];
@@ -771,6 +774,8 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
     }));
 
   const workday_logs = buildWorkdayLogsExport(settings);
+  const kids_day_logs = buildKidsDayLogsExport(settings, stress_logs);
+  const kidsDates = new Set(kids_day_logs.filter((k) => k.kidsDay).map((k) => k.date));
   // Settings moved to their own table in Dexie v42; the export keeps showing them under `meta`.
   const meta_filtered = [
     ...meta.filter((m) => MEANINGFUL_META_PREFIXES.some((prefix) => m.key.startsWith(prefix))),
@@ -867,7 +872,7 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
       minRating: Math.min(...logs.map((l) => l.rating)),
       maxRating: Math.max(...logs.map((l) => l.rating)),
       workDay: logs.some((l) => l.workDay === true),
-      kidsDay: logs.some((l) => l.kidsDay === true),
+      kidsDay: kidsDates.has(date),
       highStress: logs.some((l) => l.rating >= 4),
     }));
 
@@ -1050,6 +1055,7 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
     hrv_skip_summary,
     user_goals,
     workday_logs,
+    kids_day_logs,
     supplement_logs,
     caffeine_logs,
     bonk_checkins,

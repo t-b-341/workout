@@ -23,6 +23,7 @@ describe('buildExportSchemaDocumentation', () => {
     expect(doc.mesocycle?.fields.anchorDate).toContain('YYYY-MM-DD');
     expect(doc.mesocycle?.fields['lengthRecommendation.action']).toContain('maintain');
     expect(doc.workday_logs?.fields.shift).toContain('double');
+    expect(doc.kids_day_logs?.fields.kidsDay).toContain('boolean');
     expect(doc.supplement_logs?.fields.allTaken).toContain('boolean');
     expect(doc.user_goals?.fields.metric).toContain('working_set');
     expect(doc.user_goals?.fields.achievedAt).toContain('null');
@@ -37,7 +38,7 @@ describe('buildExportSchemaDocumentation', () => {
 
 describe('EXPORT_SCHEMA_VERSION', () => {
   it('matches the current full local export payload schema', () => {
-    expect(EXPORT_SCHEMA_VERSION).toBe(33);
+    expect(EXPORT_SCHEMA_VERSION).toBe(34);
   });
 });
 

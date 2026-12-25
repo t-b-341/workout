@@ -407,6 +407,7 @@ test.describe('signed-in app', () => {
       /^Cardio this week/,
       /^Mindfulness\b/,
       /^Work day\b/,
+      /^Kids day\b/,
       /^Supplements\b/,
       /^Day's notes/,
       /^Macro trend hint/,

@@ -707,7 +707,7 @@ export type StressLog = {
   rating: 1 | 2 | 3 | 4 | 5;
   /** Optional note with this check-in. */
   comment?: string;
-  /** Heavy parenting / kids-load day. Asked once per local day; `false` = answered No. */
+  /** Heavy parenting / kids-load day. Older rows only; new answers are per-day settings (`kidsDay.ts`). */
   kidsDay?: boolean;
   /** Work shift logged on this check-in. */
   workDay?: boolean;

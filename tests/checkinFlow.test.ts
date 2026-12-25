@@ -32,7 +32,6 @@ describe('questionsNeeded', () => {
       daily: true,
       sleep: true,
       schoolLoad: true,
-      kidsDay: true,
       training: false,
     });
     expect(questionsNeeded({ now: NOW, mode: 'train', todaysCheckins: [] })).toEqual({
@@ -40,7 +39,6 @@ describe('questionsNeeded', () => {
       daily: true,
       sleep: true,
       schoolLoad: true,
-      kidsDay: true,
       training: true,
     });
   });
@@ -86,8 +84,8 @@ describe('questionsNeeded', () => {
     expect(questionsNeeded({ now: NOW, mode: 'train', todaysCheckins: noIrritability }).core).toBe(true);
   });
 
-  it('skips Daily when sleep, school load and kids day are already logged today', () => {
-    const rows = [coreRow(6, { sleepHours: 7, schoolLoad: 2, kidsDay: true })];
+  it('skips Daily when sleep and school load are already logged today', () => {
+    const rows = [coreRow(6, { sleepHours: 7, schoolLoad: 2 })];
     expect(questionsNeeded({ now: NOW, mode: 'checkin', todaysCheckins: rows }).daily).toBe(false);
     expect(questionsNeeded({ now: NOW, mode: 'train', todaysCheckins: rows }).daily).toBe(false);
   });
@@ -99,31 +97,18 @@ describe('questionsNeeded', () => {
     expect(loadOnly).toMatchObject({ daily: true, sleep: true, schoolLoad: false });
   });
 
-  it('asks kids day once per local day, and No counts as answered', () => {
-    const ask = (rows: CheckinLike[]) => questionsNeeded({ now: NOW, mode: 'checkin', todaysCheckins: rows }).kidsDay;
-    expect(ask([coreRow(6)])).toBe(true);
-    expect(ask([coreRow(6, { kidsDay: false }), coreRow(1)])).toBe(false);
-    expect(ask([coreRow(6, { kidsDay: true })])).toBe(false);
-    expect(ask([coreRow(48, { kidsDay: true })])).toBe(true);
-  });
-
-  it('does not ask kids day on Train when no check-in row will be saved', () => {
-    expect(questionsNeeded({ now: NOW, mode: 'train', todaysCheckins: [coreRow(1)] }).kidsDay).toBe(false);
-  });
-
   it('asks Daily when no check-in today has sleep yet', () => {
     const rows = [coreRow(1), coreRow(2)];
     expect(questionsNeeded({ now: NOW, mode: 'checkin', todaysCheckins: rows }).daily).toBe(true);
   });
 
   it('asks Training only on Train', () => {
-    const rows = [coreRow(1, { sleepHours: 7, schoolLoad: 1, kidsDay: false })];
+    const rows = [coreRow(1, { sleepHours: 7, schoolLoad: 1 })];
     expect(questionsNeeded({ now: NOW, mode: 'train', todaysCheckins: rows })).toEqual({
       core: false,
       daily: false,
       sleep: false,
       schoolLoad: false,
-      kidsDay: false,
       training: true,
     });
     expect(questionsNeeded({ now: NOW, mode: 'checkin', todaysCheckins: rows }).training).toBe(false);
@@ -269,21 +254,13 @@ describe('buildCheckinRow', () => {
     expect('schoolLoad' in buildCheckinRow({ id: 'sx', now, core })).toBe(false);
   });
 
-  it('sets workDay from the work tag', () => {
+  it('sets workDay from the work tag; kids day is not a tag any more', () => {
     const row = buildCheckinRow({ id: 'c', now, core, tags: ['work', 'Sarah', 'work'] });
     expect(row.tags).toEqual(['work', 'Sarah']);
-    expect(row.workDay).toBe(true);
-    expect('workDay' in buildCheckinRow({ id: 'd', now, core, tags: ['school'] })).toBe(false);
-  });
-
-  it('saves the kids day answer, including No, and omits it when not asked', () => {
-    expect(buildCheckinRow({ id: 'k1', now, core, kidsDay: true }).kidsDay).toBe(true);
-    expect(buildCheckinRow({ id: 'k0', now, core, kidsDay: false }).kidsDay).toBe(false);
-    expect('kidsDay' in buildCheckinRow({ id: 'kx', now, core })).toBe(false);
-  });
-
-  it('no longer offers a kids tag', () => {
     expect(CHECKIN_TAGS).not.toContain('kids');
+    expect(row.workDay).toBe(true);
+    const other = buildCheckinRow({ id: 'd', now, core, tags: ['school'] });
+    expect('kidsDay' in other || 'workDay' in other).toBe(false);
   });
 
   it('uses the local calendar day for date (America/Chicago, 9:30 pm)', () => {
@@ -298,13 +275,12 @@ describe('buildCheckinRow', () => {
   });
 
   it('feeds questionsNeeded as a fresh Core check-in', () => {
-    const row = buildCheckinRow({ id: 'f', now, core, sleepHours: 7, schoolLoad: 2, kidsDay: false });
+    const row = buildCheckinRow({ id: 'f', now, core, sleepHours: 7, schoolLoad: 2 });
     expect(questionsNeeded({ now: new Date(now.getTime() + 60_000), mode: 'train', todaysCheckins: [row] })).toEqual({
       core: false,
       daily: false,
       sleep: false,
       schoolLoad: false,
-      kidsDay: false,
       training: true,
     });
   });
