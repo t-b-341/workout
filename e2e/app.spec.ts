@@ -409,8 +409,7 @@ test.describe('signed-in app', () => {
       /^Work day\b/,
       /^Kids day\b/,
       /^Supplements\b/,
-      /^Day's notes/,
-      /^Macro trend hint/,
+      /^Oral health yesterday/,
     ];
     for (const name of trackerNames) {
       const row = page.getByRole('button', { name });
@@ -898,8 +897,7 @@ test.describe('signed-in app', () => {
       (await done(open)).close();
     }, E2E_USER_ID);
 
-    await page.goto('/');
-    await page.getByRole('button', { name: /^More/ }).click();
+    await page.goto('/recovery');
     await expect(page.getByRole('button', { name: /^Day's notes/ })).toContainText('Old note');
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem('e2e:db:day_notes') ?? ''), { timeout: 45_000 })

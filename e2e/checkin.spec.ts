@@ -41,6 +41,24 @@ const section = (page: Page, name: string) => sheet(page).getByRole('region', { 
 const stored = (page: Page, table: string) =>
   page.evaluate((t) => JSON.parse(localStorage.getItem(`e2e:db:${t}`) ?? '[]') as Record<string, unknown>[], table);
 
+/** Rows saved on this device, without waiting for the next upload. */
+const dexieRows = (page: Page, table: string) =>
+  page.evaluate(async (t) => {
+    const done = <T,>(req: IDBRequest<T>) =>
+      new Promise<T>((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    const name = (await indexedDB.databases()).map((d) => d.name).find((n) => n?.startsWith('workout'));
+    if (!name) return [];
+    const db = await done(indexedDB.open(name));
+    try {
+      return (await done(db.transaction(t).objectStore(t).getAll())) as Record<string, unknown>[];
+    } finally {
+      db.close();
+    }
+  }, table);
+
 test.describe('check in and train', () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -66,6 +84,64 @@ test.describe('check in and train', () => {
     await expect(page.getByTestId('checkin-status')).toContainText('Last check-in 10:00am · mood 3 · energy 4');
     await expect.poll(async () => (await stored(page, 'stress_logs')).length).toBe(1);
     expect((await stored(page, 'stress_logs'))[0]).toMatchObject({ mood: 3, energy: 4, rating: 3, school_load: 1, sleep_hours: 7.5 });
+    expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
+  });
+
+  test('supplements ask about yesterday on Today and Daily Check-In', async ({ page }) => {
+    const errors = collectPageErrors(page);
+    const row = page.getByRole('button', { name: /^Supplements yesterday/ });
+    await openMore(page);
+    await expect(page.getByRole('button', { name: /^(Day's notes|Macro trend hint)/ })).toHaveCount(0);
+    await expect(row).toContainText('Not logged');
+    await row.click();
+    await expect(page.getByText('What did you take yesterday, Sun 11/8?')).toBeVisible();
+    await page.getByRole('checkbox', { name: 'ZMA' }).check();
+    await expect(row).toContainText('1 of 4');
+
+    await page.goto('/recovery');
+    await expect(row).toContainText('1 of 4');
+    await row.click();
+    await expect(page.getByRole('checkbox', { name: 'ZMA' })).toBeChecked();
+    await page.getByRole('checkbox', { name: 'Creatine' }).check();
+    await expect(row).toContainText('2 of 4');
+    await expect
+      .poll(async () => (await dexieRows(page, 'supplement_logs')).map((r) => [r.date, r.zma, r.creatine]))
+      .toEqual([['2026-11-08', true, true]]);
+    expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
+  });
+
+  test('oral health asks about yesterday, on Today only', async ({ page }) => {
+    const errors = collectPageErrors(page);
+    const row = page.getByRole('button', { name: /^Oral health/ });
+    await openMore(page);
+    await expect(row).toContainText('Not logged');
+    await row.click();
+    await expect(page.getByText('What did you do yesterday, Sun 11/8?')).toBeVisible();
+    await page.getByRole('button', { name: /^Floss/ }).click();
+    await expect(row).toContainText('1 of 4');
+    await expect
+      .poll(async () => (await dexieRows(page, 'oral_health_logs')).map((r) => [r.date, r.floss, r.brush]))
+      .toEqual([['2026-11-08', true, false]]);
+
+    await page.goto('/recovery');
+    await expect(page.getByRole('button', { name: /^Day's notes/ })).toBeVisible();
+    await expect(row).toHaveCount(0);
+    expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
+  });
+
+  test("day's notes and the macro trend hint are on Daily Check-In", async ({ page }) => {
+    const errors = collectPageErrors(page);
+    await page.goto('/recovery');
+    await expect(page.getByRole('button', { name: /^Macro trend hint/ })).toContainText('No hint');
+    const notes = page.getByRole('button', { name: /^Day's notes/ });
+    await expect(notes).toContainText('Empty');
+    await notes.click();
+    await page.getByRole('textbox', { name: 'Day notes' }).fill('Want to deadlift');
+    await page.getByRole('textbox', { name: 'Day notes' }).blur();
+    await expect(notes).toContainText('Want to deadlift');
+    await expect
+      .poll(async () => (await stored(page, 'day_notes')).map((r) => [r.date, r.text]))
+      .toEqual([['2026-11-09', 'Want to deadlift']]);
     expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
   });
 

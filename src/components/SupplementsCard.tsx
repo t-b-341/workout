@@ -7,6 +7,8 @@ import {
   type SupplementId,
   useSupplementsForDate,
 } from '@/lib/supplements';
+import { addDaysIso, fmtDate, todayIso } from '@/lib/time';
+import { CollapsibleCard } from './CollapsibleCard';
 
 type Props = { date: string };
 
@@ -14,7 +16,23 @@ function anyTaken(taken: Record<SupplementId, boolean>): boolean {
   return SUPPLEMENT_ITEMS.some(({ id }) => taken[id]);
 }
 
-export function SupplementsCard({ date }: Props) {
+/** Supplements row. Asks about yesterday, because today isn't over yet. */
+export function SupplementsYesterdayRow({ sectionId }: { sectionId: string }) {
+  const date = addDaysIso(todayIso(), -1);
+  const row = useSupplementsForDate(date);
+  const count = row ? SUPPLEMENT_ITEMS.filter(({ id }) => row[id]).length : 0;
+  return (
+    <CollapsibleCard
+      sectionId={sectionId}
+      title="Supplements yesterday"
+      summary={count === 0 ? 'Not logged' : `${count} of ${SUPPLEMENT_ITEMS.length}`}
+    >
+      <SupplementsCard key={date} date={date} />
+    </CollapsibleCard>
+  );
+}
+
+function SupplementsCard({ date }: Props) {
   const stored = useSupplementsForDate(date);
   const [taken, setTaken] = useState<Record<SupplementId, boolean>>(() => ({
     zma: stored?.zma ?? false,
@@ -55,7 +73,7 @@ export function SupplementsCard({ date }: Props) {
   return (
     <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-sm font-medium">Supplements</div>
+        <div className="text-sm font-medium">What did you take yesterday, {fmtDate(date)}?</div>
         {allDone && (
           <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
             All done

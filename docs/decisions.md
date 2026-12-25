@@ -28,6 +28,9 @@ Append new rows; don't edit old ones.
 | 2026-12-24 | The + 1 drink button sits in the Bonk sheet, not on Today | Tristian picked it: two taps, but hard to hit by accident, and the top row stays at three buttons (task 018) |
 | 2026-12-25 | Kids day is asked once a day beside School load; the stress-check checkbox and the `kids` tag are gone | It describes the whole day, so asking at every check-in was noise. No is saved, so it isn't asked again (task 019) |
 | 2026-12-25 | Kids day moves out of Check in to its own card under Work day on Today, saved as one synced setting per day | Tristian asked for it there. Like Work day, it can be changed or cleared, and a kids day no longer needs a check-in (task 020) |
+| 2026-12-25 | Supplements ask about yesterday, on Today and Daily Check-In; a row's `date` stays the day they were taken | Tristian: asking about the day before makes more sense, as today isn't over. History and the export keep their meaning (task 021) |
+| 2026-12-25 | Day's notes and Macro trend hint live only on Daily Check-In; the hint is a row there, not a banner | Tristian asked to move them off Today; the banner vanished when there was no hint (task 021) |
+| 2026-12-25 | Oral health moves from Daily Check-In to Today and asks about yesterday, like supplements | Tristian asked for it there (task 021) |
 
 ## Automation readiness
 
