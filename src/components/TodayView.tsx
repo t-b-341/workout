@@ -84,6 +84,8 @@ import { GhostSessionPromptCard } from './GhostSessionPromptCard';
 import { MindfulnessTodayCard } from './MindfulnessTodayCard';
 import { DayNotesCard } from './DayNotesCard';
 import { WorkdayCard } from './WorkdayCard';
+import { KidsDayCard } from './KidsDayCard';
+import { useKidsDayForDate } from '@/lib/kidsDay';
 import { SupplementsCard } from './SupplementsCard';
 import { sortPrescriptionsWithFavoritesFirst, useFavoriteLiftIds } from '@/lib/favoriteLifts';
 import { sortTemplatesProgramOrder } from '@/lib/seed';
@@ -850,6 +852,7 @@ function TodayTrackers({
   const mindfulnessWeek = useThisWeekMindfulness();
   const mindfulnessToday = useMindfulnessForDate(session.date);
   const workday = useWorkdayForDate(date);
+  const kidsDay = useKidsDayForDate(date)?.kidsDay ?? null;
   const supplements = useSupplementsForDate(date);
   const dayNote = useDayNote(date);
   const macroAdvice = useMacroTrendAdvice(date);
@@ -897,6 +900,13 @@ function TodayTrackers({
         summary={workdaySummary(workday?.shift ?? null)}
       >
         <WorkdayCard date={date} />
+      </CollapsibleCard>
+      <CollapsibleCard
+        sectionId="kidsday"
+        title="Kids day"
+        summary={kidsDay == null ? 'Not set' : kidsDay ? 'Yes' : 'No'}
+      >
+        <KidsDayCard date={date} />
       </CollapsibleCard>
       <CollapsibleCard sectionId="supplements" title="Supplements" summary={`${supplementCount} of 4`}>
         <SupplementsCard date={date} />

@@ -5,6 +5,8 @@ import type { DirtyRow } from './db';
  * (independent of Dexie `SCHEMA_VERSION`).
  *
  * Changelog:
+ * - 34: `kids_day_logs[]` added, one row per answered day. `stress_daily_summaries[].kidsDay` uses the same answer.
+ *   Payload `schemaVersion` is 44.
  * - 33: `bonk_drinks[]` added. Payload `schemaVersion` is 43.
  * - 32: `bonk_checkins[]` added. Payload `schemaVersion` is 42.
  * - 31: `day_notes[]` added. New relationship check-ins no longer carry
@@ -17,7 +19,7 @@ import type { DirtyRow } from './db';
  * - 30: `stress_logs[]` (general check-in) adds mood, energy, focus, irritability, schoolLoad, sleepHours, tags; `readiness_logs[]`
  *   adds painSite. All are null when not logged. Payload `schemaVersion` is 40.
  */
-export const EXPORT_SCHEMA_VERSION = 33;
+export const EXPORT_SCHEMA_VERSION = 34;
 import {
   NUTRITION_DAY_TYPES,
   SESSION_LABEL_TYPES,
@@ -588,6 +590,16 @@ function workdayLogsExportFields(): SchemaEntry {
   };
 }
 
+function kidsDayLogsExportFields(): SchemaEntry {
+  return {
+    fields: {
+      date: 'YYYY-MM-DD',
+      kidsDay: 'boolean (days without an answer have no row)',
+      updatedAt: 'ISO-8601',
+    },
+  };
+}
+
 function supplementLogsExportFields(): SchemaEntry {
   return {
     fields: {
@@ -684,6 +696,7 @@ export function buildExportSchemaDocumentation(): Record<string, SchemaEntry> {
     mesocycle: mesocycleExportFields(),
     hrv_logs: hrvLogsExportFields(),
     workday_logs: workdayLogsExportFields(),
+    kids_day_logs: kidsDayLogsExportFields(),
     supplement_logs: supplementLogsExportFields(),
     user_goals: userGoalsFields(),
     dirty: dirtyRowFields(),

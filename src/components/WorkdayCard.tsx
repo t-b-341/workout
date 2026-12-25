@@ -70,7 +70,7 @@ export function WorkdayCard({ date }: Props) {
   );
 }
 
-function PillButton({
+export function PillButton({
   label,
   sub,
   active,
@@ -84,6 +84,7 @@ function PillButton({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
         active

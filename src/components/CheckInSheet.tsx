@@ -75,7 +75,6 @@ export function CheckInSheet(props: Props) {
   const [irritability, setIrritability] = useState(0);
   const [stress, setStress] = useState(0);
   const [schoolLoad, setSchoolLoad] = useState<0 | 1 | 2 | 3 | null>(null);
-  const [kidsDay, setKidsDay] = useState<boolean | null>(null);
   const [sleep, setSleep] = useState(7.5);
   const [showSleepMore, setShowSleepMore] = useState(false);
   const [sleepInterruptions, setSleepInterruptions] = useState(0);
@@ -105,7 +104,7 @@ export function CheckInSheet(props: Props) {
 
   const tiers = todays ? questionsNeeded({ now: tiersAt, mode, todaysCheckins: todays }) : null;
   const coreDone = mood > 0 && energy > 0 && focus > 0 && irritability > 0 && stress > 0;
-  const dailyDone = (!tiers?.schoolLoad || schoolLoad !== null) && (!tiers?.kidsDay || kidsDay !== null);
+  const dailyDone = !tiers?.schoolLoad || schoolLoad !== null;
   const trainingDone = soreness > 0 && motivation > 0 && pain !== null && (!pain || painSite !== null);
   const canSave = !!tiers && (!tiers.core || coreDone) && dailyDone && (!tiers.training || trainingDone);
 
@@ -125,7 +124,6 @@ export function CheckInSheet(props: Props) {
           stress: stress as Scale5,
         },
         schoolLoad: tiers.schoolLoad ? (schoolLoad ?? undefined) : undefined,
-        kidsDay: tiers.kidsDay ? (kidsDay ?? undefined) : undefined,
         sleepHours: tiers.sleep ? sleep : undefined,
         note,
         tags,
@@ -317,28 +315,6 @@ export function CheckInSheet(props: Props) {
                         </button>
                       ))}
                     </div>
-                </section>
-              )}
-
-              {tiers.kidsDay && (
-                <section className="space-y-1" aria-label="Kids day">
-                  <div className="text-sm text-zinc-400">Kids day today?</div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {([
-                      [false, 'No'],
-                      [true, 'Yes'],
-                    ] as const).map(([val, label]) => (
-                      <button
-                        key={label}
-                        type="button"
-                        aria-pressed={kidsDay === val}
-                        onClick={() => setKidsDay(val)}
-                        className={`h-12 ${chip(kidsDay === val)}`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
                 </section>
               )}
 

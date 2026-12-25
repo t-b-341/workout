@@ -14,21 +14,19 @@ export const CHECKIN_FRESH_MS = 4 * 60 * 60 * 1000;
 /** The fields of a check-in (`StressLog`) row this module reads. Full `StressLog` rows can be passed. */
 export type CheckinLike = Pick<
   StressLog,
-  'loggedAt' | 'mood' | 'energy' | 'focus' | 'irritability' | 'schoolLoad' | 'sleepHours' | 'kidsDay'
+  'loggedAt' | 'mood' | 'energy' | 'focus' | 'irritability' | 'schoolLoad' | 'sleepHours'
 >;
 
 export type CheckinFlowMode = 'checkin' | 'train';
 
 export type QuestionsNeeded = {
   core: boolean;
-  /** Any Daily question is needed (sleep, school load or kids day). */
+  /** Any Daily question is needed (sleep or school load). */
   daily: boolean;
   /** Sleep hours not yet logged today. */
   sleep: boolean;
   /** School load not yet logged today. */
   schoolLoad: boolean;
-  /** Kids day not yet answered today. Only asked with Core, because the answer is saved on the check-in row. */
-  kidsDay: boolean;
   training: boolean;
 };
 
@@ -52,7 +50,7 @@ function hasCore(row: CheckinLike): boolean {
 /**
  * Which question tiers to show.
  * Core freshness is a rolling 4 h window (strict: exactly 4 h old is stale).
- * Daily (sleep, school load, kids day) is once per local calendar day of `now`, each tracked separately;
+ * Daily (sleep, school load) is once per local calendar day of `now`, each tracked separately;
  * rows from other local days are ignored.
  * @param todaysCheckins recent check-in rows; extra rows from other days are safe to pass.
  */
@@ -71,20 +69,17 @@ export function questionsNeeded({
   );
   const sleep = latestSleepToday(todaysCheckins, now) === undefined;
   const schoolLoad = latestSchoolLoadToday(todaysCheckins, now) === undefined;
-  const core = mode === 'checkin' || !freshCore;
-  const kidsDay = core && latestWith(todaysCheckins, 'kidsDay', now) === undefined;
   return {
-    core,
-    daily: sleep || schoolLoad || kidsDay,
+    core: mode === 'checkin' || !freshCore,
+    daily: sleep || schoolLoad,
     sleep,
     schoolLoad,
-    kidsDay,
     training: mode === 'train',
   };
 }
 
 /** Most recently logged row that has `key`; when `now` is given, only rows on its local day count. */
-function latestWith<K extends 'sleepHours' | 'schoolLoad' | 'kidsDay'>(
+function latestWith<K extends 'sleepHours' | 'schoolLoad'>(
   rows: readonly CheckinLike[],
   key: K,
   now?: Date,
@@ -161,14 +156,13 @@ export type CoreAnswers = {
 
 /**
  * Build the `stress_logs` row for a check-in. `date` is the local calendar day of `now`.
- * workDay is set from the work tag so the recovery score keeps working.
+ * workDay is set from the work tag so the recovery score keeps working. Kids day has its own card (`kidsDay.ts`).
  */
 export function buildCheckinRow({
   id,
   now,
   core,
   schoolLoad,
-  kidsDay,
   sleepHours,
   note,
   tags = [],
@@ -178,8 +172,6 @@ export function buildCheckinRow({
   core: CoreAnswers;
   /** Daily question (once per local day), 0–3. */
   schoolLoad?: 0 | 1 | 2 | 3;
-  /** Daily question (once per local day). `false` is saved, so No counts as answered. */
-  kidsDay?: boolean;
   sleepHours?: number;
   note?: string;
   tags?: readonly string[];
@@ -199,7 +191,6 @@ export function buildCheckinRow({
     ...(sleepHours != null ? { sleepHours } : {}),
     ...(comment ? { comment } : {}),
     ...(uniqueTags.length > 0 ? { tags: uniqueTags } : {}),
-    ...(kidsDay != null ? { kidsDay } : {}),
     ...(uniqueTags.includes('work') ? { workDay: true } : {}),
   };
 }
