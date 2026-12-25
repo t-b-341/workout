@@ -6,7 +6,7 @@ import { format, subDays } from 'date-fns';
 import type { Scale5 } from '@/lib/checkinFlow';
 import { toRemote } from '@/lib/syncCodec';
 import { addDaysIso } from '@/lib/time';
-import type { BonkCheckin } from '@/lib/types';
+import type { BonkCheckin, BonkDrink } from '@/lib/types';
 
 /** An evening runs until 5am the next calendar day. */
 export const BONK_DAY_START_HOUR = 5;
@@ -36,9 +36,21 @@ export function timeInputValue(iso: string | undefined): string {
 }
 
 /** A time on the evening of `date`; before 5am belongs to the next calendar day. */
-function eveningTimeToIso(date: string, time: string): string {
+export function eveningTimeToIso(date: string, time: string): string {
   const calendarDay = Number(time.slice(0, 2)) < BONK_DAY_START_HOUR ? addDaysIso(date, 1) : date;
   return new Date(`${calendarDay}T${time}:00`).toISOString();
+}
+
+/** Drinks tapped for `date` that no check-in covers yet, oldest first. */
+export function drinksSinceLastCheckin(
+  drinks: readonly BonkDrink[],
+  checkins: readonly Pick<BonkCheckin, 'loggedAt'>[],
+  date: string,
+): BonkDrink[] {
+  const lastCheckin = Math.max(0, ...checkins.map((c) => Date.parse(c.loggedAt)));
+  return drinks
+    .filter((d) => d.date === date && Date.parse(d.loggedAt) > lastCheckin)
+    .sort((a, b) => Date.parse(a.loggedAt) - Date.parse(b.loggedAt));
 }
 
 export function asksWhatHelped(desire: number, drank: boolean | null): boolean {

@@ -33,6 +33,7 @@ import type {
   DayNote,
   SupplementLog,
   BonkCheckin,
+  BonkDrink,
   CaffeineLog,
   OralHealthLog,
   PullupLog,
@@ -447,6 +448,11 @@ export function useCaffeineLogsForDate(
       .sortBy('loggedAt'),
     [date],
   );
+}
+
+/** Tapped drinks, oldest first. */
+export function useAllBonkDrinks(): BonkDrink[] | undefined {
+  return useLiveQuery(() => getDb().bonk_drinks.orderBy('loggedAt').toArray(), []);
 }
 
 /** Newest first. */

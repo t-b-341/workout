@@ -8,12 +8,15 @@ import {
   bonkDayOptions,
   buildBonkRow,
   defaultBonkDate,
+  drinksSinceLastCheckin,
   timeInputValue,
 } from '@/lib/bonkCheckin';
 import type { Scale5 } from '@/lib/checkinFlow';
+import { useAllBonkCheckins, useAllBonkDrinks } from '@/lib/hooks';
 import { flushDirty, localUpsert } from '@/lib/sync';
 import { fmtDate } from '@/lib/time';
 import type { BonkCheckin } from '@/lib/types';
+import { BonkDrinkList } from './BonkDrinkList';
 import { ReadinessScale } from './ReadinessForm';
 
 const chip = (on: boolean) =>
@@ -57,15 +60,19 @@ function Chips({
   );
 }
 
-/** Bonk Check-in (task 017): desire to drink and any drinks. Pass `entry` to edit a saved one. */
+/**
+ * Bonk Check-in (tasks 017, 018): a one-tap drink counter, then desire to drink and any drinks.
+ * Pass `entry` to edit a saved check-in; the counter and prefill are for new ones only.
+ */
 export function BonkCheckInSheet({ entry, onClose }: { entry?: BonkCheckin; onClose: () => void }) {
   const [loggedAt] = useState(() => (entry ? new Date(entry.loggedAt) : new Date()));
   const { today, lastNight } = bonkDayOptions(loggedAt);
   const [date, setDate] = useState(entry?.date ?? defaultBonkDate(loggedAt));
   const [desire, setDesire] = useState<number>(entry?.desire ?? 0);
-  const [drank, setDrank] = useState<boolean | null>(entry?.drank ?? null);
-  const [drinks, setDrinks] = useState(entry?.drinks ?? 1);
-  const [lastDrinkTime, setLastDrinkTime] = useState(timeInputValue(entry?.lastDrinkAt));
+  // null = not answered here, so tapped drinks fill it in.
+  const [drankAnswer, setDrank] = useState<boolean | null>(entry?.drank ?? null);
+  const [drinksAnswer, setDrinks] = useState<number | null>(entry ? (entry.drinks ?? 1) : null);
+  const [lastDrinkAnswer, setLastDrinkTime] = useState<string | null>(entry ? timeInputValue(entry.lastDrinkAt) : null);
   const [helped, setHelped] = useState(entry?.helped ?? []);
   const [context, setContext] = useState(entry?.context ?? []);
   const [note, setNote] = useState(entry?.note ?? '');
@@ -79,6 +86,30 @@ export function BonkCheckInSheet({ entry, onClose }: { entry?: BonkCheckin; onCl
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  const allDrinks = useAllBonkDrinks() ?? [];
+  const checkins = useAllBonkCheckins();
+  const uncounted = entry || !checkins ? [] : drinksSinceLastCheckin(allDrinks, checkins, date);
+  const drank = drankAnswer ?? (uncounted.length > 0 ? true : null);
+  const drinks = drinksAnswer ?? Math.max(1, uncounted.length);
+  const lastDrinkTime = lastDrinkAnswer ?? timeInputValue(uncounted.at(-1)?.loggedAt);
+  const dayDrinks = allDrinks.filter((d) => d.date === date);
+  // A tap is stamped now, so it only makes sense on the current evening's list.
+  const canTap = date === defaultBonkDate(loggedAt);
+
+  async function addDrink() {
+    const now = new Date();
+    setDate(defaultBonkDate(now));
+    setDrank(null);
+    setDrinks(null);
+    setLastDrinkTime(null);
+    await localUpsert('bonk_drinks', {
+      id: `drink-${crypto.randomUUID()}`,
+      date: defaultBonkDate(now),
+      loggedAt: now.toISOString(),
+    });
+    await flushDirty().catch(() => {});
+  }
+
   async function save() {
     if (desire === 0 || drank === null) return;
     setBusy(true);
@@ -87,7 +118,8 @@ export function BonkCheckInSheet({ entry, onClose }: { entry?: BonkCheckin; onCl
         'bonk_checkins',
         buildBonkRow({
           id: entry?.id ?? `bonk-${crypto.randomUUID()}`,
-          loggedAt: loggedAt.toISOString(),
+          // When saved, not opened: it covers drinks tapped while the sheet was open.
+          loggedAt: entry?.loggedAt ?? new Date().toISOString(),
           date,
           desire: desire as Scale5,
           drank,
@@ -149,6 +181,28 @@ export function BonkCheckInSheet({ entry, onClose }: { entry?: BonkCheckin; onCl
             ))}
           </div>
 
+          {!entry && (canTap || dayDrinks.length > 0) && (
+            <section aria-label="Drink counter" className="rounded-2xl border border-zinc-800 p-3 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm text-zinc-300" aria-live="polite">
+                  {dayDrinks.length === 0
+                    ? 'No drinks tapped'
+                    : `${dayDrinks.length} drink${dayDrinks.length === 1 ? '' : 's'} tapped`}
+                </span>
+                {canTap && (
+                  <button
+                    type="button"
+                    onClick={() => void addDrink()}
+                    className="h-12 px-5 rounded-xl bg-zinc-100 text-zinc-950 font-semibold"
+                  >
+                    + 1 drink
+                  </button>
+                )}
+              </div>
+              <BonkDrinkList drinks={dayDrinks} />
+            </section>
+          )}
+
           <ReadinessScale label="Desire to drink" value={desire} onChange={setDesire} lowLabel="None" highLabel="Very strong" />
 
           <div role="group" aria-label="Did you drink?" className="space-y-2">
@@ -177,7 +231,7 @@ export function BonkCheckInSheet({ entry, onClose }: { entry?: BonkCheckin; onCl
                     type="button"
                     aria-label="Fewer drinks"
                     disabled={drinks <= 1}
-                    onClick={() => setDrinks((n) => n - 1)}
+                    onClick={() => setDrinks(drinks - 1)}
                     className="h-11 w-11 rounded-lg bg-zinc-800 text-lg disabled:opacity-40"
                   >
                     −
@@ -188,7 +242,7 @@ export function BonkCheckInSheet({ entry, onClose }: { entry?: BonkCheckin; onCl
                   <button
                     type="button"
                     aria-label="More drinks"
-                    onClick={() => setDrinks((n) => n + 1)}
+                    onClick={() => setDrinks(drinks + 1)}
                     className="h-11 w-11 rounded-lg bg-zinc-800 text-lg"
                   >
                     +

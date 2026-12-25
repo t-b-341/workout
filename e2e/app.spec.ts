@@ -862,7 +862,7 @@ test.describe('signed-in app', () => {
           req.onerror = () => reject(req.error);
         });
       const current = await done(indexedDB.open(name));
-      const names = [...current.objectStoreNames].filter((n) => !['day_notes', 'workout_queue', 'bonk_checkins'].includes(n));
+      const names = [...current.objectStoreNames].filter((n) => !['day_notes', 'workout_queue', 'bonk_checkins', 'bonk_drinks'].includes(n));
       const tx = current.transaction(names);
       const stores = await Promise.all(
         names.map(async (n) => {

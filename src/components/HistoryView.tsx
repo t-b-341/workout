@@ -24,6 +24,7 @@ import {
   useLifts,
   useTemplates,
   useAllBonkCheckins,
+  useAllBonkDrinks,
   useAllCaffeineLogs,
   useAllSupplementLogs,
 } from '@/lib/hooks';
@@ -209,6 +210,7 @@ export function HistoryView() {
   const mindfulness = useAllMindfulness();
   const allCaffeine = useAllCaffeineLogs();
   const bonkCheckins = useAllBonkCheckins();
+  const bonkDrinks = useAllBonkDrinks();
   const supplementLogs = useAllSupplementLogs();
   const wellnessTargets = useWellnessTargets();
   const wkTargets = wellnessTargets ?? defaultWellnessTargets();
@@ -232,6 +234,7 @@ export function HistoryView() {
     !mindfulness ||
     allCaffeine === undefined ||
     bonkCheckins === undefined ||
+    bonkDrinks === undefined ||
     supplementLogs === undefined
   ) {
     return <div className="p-6 text-zinc-500">Loading…</div>;
@@ -304,7 +307,7 @@ export function HistoryView() {
       {tab === 'caffeine' && (
         <CaffeineHistoryView logs={allCaffeine ?? []} />
       )}
-      {tab === 'bonk' && <BonkHistory entries={bonkCheckins} />}
+      {tab === 'bonk' && <BonkHistory entries={bonkCheckins} drinks={bonkDrinks} />}
       {tab === 'hydration' && <HydrationList logs={hydration} />}
       {tab === 'injuries' && <InjuriesList episodes={episodes} />}
       {tab === 'hrv' && <HrvList readiness={readiness} />}

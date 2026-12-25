@@ -24,6 +24,8 @@ Append new rows; don't edit old ones.
 | 2026-12-24 | Bonk Check-ins get their own table, not fields on `stress_logs` | Every row there needs a stress rating, so they would skew stress averages and the recovery score (task 017) |
 | 2026-12-24 | A No counts as a no-drink day only when logged from 8pm or afterwards; other days are unknown | A No at noon says nothing about the evening, and a missing entry isn't an alcohol-free day (task 017) |
 | 2026-12-24 | Bonk patterns need 5 days on each side, and never feed the recovery score or prescriptions | Tristian wants to spot patterns; small samples would mislead (task 017) |
+| 2026-12-24 | A day's drinks are the higher of tapped drinks and drinks on check-ins, not the sum | Both describe the same drinks (task 018) |
+| 2026-12-24 | The + 1 drink button sits in the Bonk sheet, not on Today | Tristian picked it: two taps, but hard to hit by accident, and the top row stays at three buttons (task 018) |
 
 ## Automation readiness
 

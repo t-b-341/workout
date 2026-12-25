@@ -82,6 +82,60 @@ test.describe('Bonk Check-in', () => {
     expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
   });
 
+  test('tapped drinks save on their own, fill in the check-in and are not counted twice', async ({ page }) => {
+    const errors = collectPageErrors(page);
+    await installFixedClock(page, new Date('2026-11-10T02:00:00.000Z')); // Monday 8:00pm
+    await page.goto('/');
+    await openSheet(page);
+    const counter = sheet(page).getByRole('region', { name: 'Drink counter' });
+    await counter.getByRole('button', { name: '+ 1 drink' }).click();
+    await expect(counter).toContainText('1 drink tapped');
+    await installFixedClock(page, new Date('2026-11-10T03:15:00.000Z')); // 9:15pm
+    await counter.getByRole('button', { name: '+ 1 drink' }).click();
+    await expect(counter).toContainText('2 drinks tapped');
+    await expect(sheet(page).getByLabel('Drinks', { exact: true })).toHaveText('2');
+    await expect(sheet(page).getByLabel('Last drink')).toHaveValue('21:15');
+    await expectNoHorizontalOverflow(page);
+    await expect.poll(async () => (await stored(page, 'bonk_drinks')).length).toBe(2);
+
+    // Nothing else answered: the drinks are kept.
+    await page.reload();
+    await openSheet(page);
+    await expect(counter).toContainText('2 drinks tapped');
+
+    // Correct the first drink to 7:30pm.
+    const first = counter.getByLabel('Drink time').last();
+    await expect(first).toHaveValue('20:00');
+    await first.fill('19:30');
+    await first.blur();
+    await expect
+      .poll(async () => (await stored(page, 'bonk_drinks')).map((d) => d.logged_at).sort())
+      .toEqual(['2026-11-10T01:30:00.000Z', '2026-11-10T03:15:00.000Z']);
+
+    // Tapped after the sheet was opened, and still covered by this check-in.
+    await installFixedClock(page, new Date('2026-11-10T03:30:00.000Z')); // 9:30pm
+    await counter.getByRole('button', { name: '+ 1 drink' }).click();
+    await expect(counter).toContainText('3 drinks tapped');
+    await answer(page, '3').click();
+    await answer(page, 'Save').click();
+    await expect(sheet(page)).toBeHidden();
+    await expect.poll(async () => (await stored(page))[0]).toMatchObject({ date: '2026-11-09', drank: true, drinks: 3 });
+
+    // Already covered by that check-in, so a new one starts blank.
+    await openSheet(page);
+    await expect(counter).toContainText('3 drinks tapped');
+    await expect(answer(page, 'Yes')).toHaveAttribute('aria-pressed', 'false');
+
+    await page.goto('/history?tab=bonk');
+    const day = page.getByRole('region', { name: 'Mon 11/9' });
+    await expect(day).toContainText('3 drinks');
+    await day.getByRole('button', { name: 'Remove' }).first().click();
+    await expect(day.getByLabel('Drink time')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(day.getByLabel('Drink time')).toHaveCount(3);
+    expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
+  });
+
   test('patterns compare the mornings after, once there is enough data', async ({ page }) => {
     const errors = collectPageErrors(page);
     await page.addInitScript(() => {
