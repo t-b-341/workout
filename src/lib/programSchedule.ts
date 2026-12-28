@@ -1,5 +1,5 @@
 import { mesocyclePosition, type MesocycleConfig, type MesocyclePosition } from './mesocycle';
-import { effectiveHidden, formatOn, slotOn, type FormatChange } from './programFormat';
+import { effectiveHidden, formatOn, plannedSlot, type FormatChange } from './programFormat';
 import { isoWeekOf, startOfWeekIso } from './stats';
 import { addDaysIso } from './time';
 import type { CardioLog, SessionLog, SessionTemplate, SetLog, TemplateId } from './types';
@@ -72,14 +72,17 @@ export function buildSchedule(input: {
       const weekday = new Date(`${date}T12:00:00`).getDay();
       return templates.filter((t) => t.dayOfWeek === weekday).flatMap((t) => workoutRow(date, t.id));
     }
-    if (format.format === 'rotation') {
-      // The loop has no dates, so only finished workouts belong to a day.
-      return templates.flatMap((t) => workoutRow(date, t.id)).filter((r) => r.status === 'completed');
-    }
-    const slot = slotOn(format, date, hidden);
-    if (slot === 'rest') return [];
-    if (slot !== 'cardio') return workoutRow(date, slot);
-    return [{ kind: 'cardio', date, status: cardioDoneOn(cardio, date) ? 'completed' : plannedStatus(date) }];
+    const finished = templates.flatMap((t) => workoutRow(date, t.id)).filter((r) => r.status === 'completed');
+    // The loop has no dates, so only finished workouts belong to a day.
+    if (format.format === 'rotation') return finished;
+
+    const slot = plannedSlot(format, date, hidden, sessions);
+    if (slot === 'rest') return finished;
+    if (slot !== 'cardio') return [...workoutRow(date, slot), ...finished.filter((r) => r.template.id !== slot)];
+    const done = cardioDoneOn(cardio, date);
+    // A workout done instead of cardio replaces it.
+    if (!done && finished.length > 0) return finished;
+    return [{ kind: 'cardio', date, status: done ? 'completed' : plannedStatus(date) }, ...finished];
   }
 
   const thisMonday = startOfWeekIso(isoWeekOf(today));

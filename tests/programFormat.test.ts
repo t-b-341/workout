@@ -108,6 +108,22 @@ describe('suggestForDate: rotation', () => {
   });
 });
 
+describe('suggestForDate: upper/lower + cardio, trained on an off day', () => {
+  const NEXT_MON = '2026-11-16';
+
+  it('the planned day becomes rest once its workout was done on the off day before it', () => {
+    expect(suggest(cardioWeek, '2026-11-12', [session('U2', WED)])).toEqual({ kind: 'rest', nextWorkout: 'L2' });
+    expect(suggest(cardioWeek, NEXT_MON, [session('U1', '2026-11-14')])).toEqual({ kind: 'rest', nextWorkout: 'L1' });
+  });
+
+  it('nothing moves for an unfinished workout, another workout, or one done before the last planned day', () => {
+    const planned = { kind: 'workout', templateId: 'U2' };
+    expect(suggest(cardioWeek, '2026-11-12', [session('U2', WED, started)])).toEqual(planned);
+    expect(suggest(cardioWeek, '2026-11-12', [session('L2', WED)])).toEqual(planned);
+    expect(suggest(cardioWeek, '2026-11-12', [session('U2', MON)])).toEqual(planned);
+  });
+});
+
 describe('suggestForDate: upper/lower + cardio', () => {
   it('follows the week, and names the next workout on cardio and rest days', () => {
     expect(suggest(cardioWeek, MON)).toEqual({ kind: 'workout', templateId: 'U1' });

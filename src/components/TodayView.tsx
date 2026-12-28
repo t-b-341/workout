@@ -58,6 +58,7 @@ import { TodayEntryButtons } from './TodayEntryButtons';
 import { checkinStatusLine } from '@/lib/checkinFlow';
 import { ReadinessSummary } from './ReadinessSummary';
 import { getDb } from '@/lib/db';
+import { plannedSession } from '@/lib/plannedSession';
 import { selectableTemplates, suggestedWorkout, workoutName } from '@/lib/programFormat';
 import {
   readTodayPlanPreference,
@@ -160,15 +161,7 @@ export function TodayView() {
   const storedSession = useTodaySession((activeId ?? 'U1') as TemplateId);
   const draftSession = useMemo((): SessionLog | null => {
     if (!activeId) return null;
-    return {
-      id: `${todayStr}-${activeId}`,
-      date: todayStr,
-      templateId: activeId,
-      mode: 'standard',
-      deload: false,
-      watchFlags: [],
-      sessionType: 'standard',
-    };
+    return plannedSession(todayStr, activeId);
   }, [activeId, todayStr]);
   const session = storedSession ?? draftSession;
   const activePhase = useActivePhaseGoal();
@@ -278,8 +271,9 @@ export function TodayView() {
     : false;
 
   const readinessSkipped = readinessSkipSessionId === session.id;
+  // On a cardio or rest day, a readiness row can hold just HRV or a nap.
   const needsReadiness =
-    !readiness &&
+    (!readiness || today.suggestion.kind !== 'workout') &&
     !readinessSkipped &&
     !session.readinessCompletedAt &&
     !session.startedAt &&

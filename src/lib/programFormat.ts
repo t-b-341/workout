@@ -113,6 +113,27 @@ export function slotOn(format: ProgramFormat, date: string, hidden: readonly str
   return hidden.includes(slot) ? 'rest' : slot;
 }
 
+/**
+ * The week's plan for a date, after counting a workout done early: doing the next workout on a
+ * cardio or rest day uses up its planned day, which becomes rest.
+ */
+export function plannedSlot(
+  format: ProgramFormat,
+  date: string,
+  hidden: readonly string[],
+  sessions: SessionLog[],
+): DaySlot {
+  const slot = slotOn(format, date, hidden);
+  if (slot === 'cardio' || slot === 'rest') return slot;
+  for (let i = 1; i < 7; i++) {
+    const earlier = addDaysIso(date, -i);
+    const earlierSlot = slotOn(format, earlier, hidden);
+    if (earlierSlot !== 'cardio' && earlierSlot !== 'rest') break;
+    if (sessions.some((s) => s.date === earlier && s.templateId === slot && isFinished(s))) return 'rest';
+  }
+  return slot;
+}
+
 /** The workout already under way or finished on a date, latest first. */
 function trainedOn(sessions: SessionLog[], date: string): WorkoutId | null {
   let latest: { templateId: WorkoutId; at: string } | null = null;
@@ -149,10 +170,10 @@ export function suggestForDate(input: {
     return { kind: 'workout', templateId: next };
   }
 
-  const slot = slotOn(format, date, hidden);
+  const slot = plannedSlot(format, date, hidden, sessions);
   if (slot !== 'cardio' && slot !== 'rest') return { kind: 'workout', templateId: slot };
   for (let i = 1; i <= 7; i++) {
-    const later = slotOn(format, addDaysIso(date, i), hidden);
+    const later = plannedSlot(format, addDaysIso(date, i), hidden, sessions);
     if (later !== 'cardio' && later !== 'rest') return { kind: slot, nextWorkout: later };
   }
   return { kind: slot, nextWorkout: null };

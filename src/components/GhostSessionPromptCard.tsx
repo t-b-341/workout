@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import {
   useAllSets,
   usePrescriptions,
+  useReadinessForDate,
   useSessionsForDate,
   useTemplates,
 } from '@/lib/hooks';
@@ -25,6 +26,7 @@ export function GhostSessionPromptCard({
 }) {
   const date = todayIso();
   const sessionsToday = useSessionsForDate(date);
+  const readinessSessionId = useReadinessForDate(date)?.sessionLogId;
   const allSets = useAllSets();
   const prescriptions = usePrescriptions();
   const templates = useTemplates();
@@ -48,12 +50,14 @@ export function GhostSessionPromptCard({
       // that row is today's plan, not a workout the user forgot to log.
       if (s.startedAt && !s.completedAt) continue;
       if (s.readinessCompletedAt) continue;
+      // Saved to hold today's HRV or nap, not a workout the user forgot to log.
+      if (s.id === readinessSessionId) continue;
       const sets = allSets.filter((st) => st.sessionLogId === s.id);
       if (deriveSessionStatus(s, prescriptions, sets) !== 'ghost') continue;
       out.push(s);
     }
     return out;
-  }, [sessionsToday, prescriptions, allSets, date, dismissed]);
+  }, [sessionsToday, prescriptions, allSets, date, dismissed, readinessSessionId]);
 
   const dismissOne = useCallback((sessionId: string) => {
     try {

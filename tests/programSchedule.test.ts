@@ -85,6 +85,32 @@ describe('buildSchedule', () => {
     expect(rows({ changes, cardio: [cardioLog('intervals')] })).toContain('11 cardio completed');
   });
 
+  it('a workout done instead of cardio counts for its planned day, and nothing is missed', () => {
+    const changes = [from('2026-11-02', 'cardioWeek')];
+    const u2 = { ...finishedU1, id: '2026-11-11-U2', date: WED, templateId: 'U2' as const };
+    expect(rows({ changes, sessions: [finishedU1, u2] })).toEqual([
+      '09 U1 completed',
+      '10 L1 missed',
+      '11 U2 completed',
+      '13 L2 upcoming',
+      '14 cardio upcoming',
+    ]);
+    expect(rows({ changes, sessions: [u2], cardio: [cardioLog('liss')] }).slice(2, 4)).toEqual([
+      '11 cardio completed',
+      '11 U2 completed',
+    ]);
+  });
+
+  it('cardio week: shows finished workouts that were not planned, or were hidden later', () => {
+    const changes = [from('2026-11-02', 'cardioWeek')];
+    const u3 = { ...finishedU1, id: '2026-11-10-U3', date: '2026-11-10', templateId: 'U3' as const };
+    expect(rows({ changes, sessions: [finishedU1, u3], hidden: ['U1'] }).slice(0, 3)).toEqual([
+      '09 U1 completed',
+      '10 L1 missed',
+      '10 U3 completed',
+    ]);
+  });
+
   it('switching midweek keeps the earlier days as they were planned', () => {
     expect(rows({ changes: [from(WED, 'cardioWeek')], sessions: [finishedU1] }).slice(0, 3)).toEqual([
       '09 U1 completed',

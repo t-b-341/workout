@@ -22,6 +22,8 @@ Choose how training is organized at the top of Program, and have the app follow 
 **Our calls, not in the approved design:**
 
 - Work-shift entries on the Cardio page don't complete a cardio day.
+- In the cardio week, doing the next workout on a cardio or rest day counts for its planned day, which becomes rest. Cardio it replaced isn't marked missed.
+- On cardio and rest days, HRV and naps can be logged without a Train check-in. The entry attaches to the next workout's session for that day, and training after all still asks the readiness questions.
 - Workouts hidden in Settings drop out of the loop. In the cardio week, their day becomes rest.
 - A workout can appear only once in the loop.
 - Finishing a loop workout out of order continues from that one, so the ones in between wait for the next pass.

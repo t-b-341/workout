@@ -172,6 +172,37 @@ test.describe('program format', () => {
     expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
   });
 
+  test('HRV and naps can be logged on a cardio day without counting as training', async ({ page }) => {
+    await installFixedClock(page, fixedNowPlusDays(2));
+    await saveFormat(page, /^Upper\/lower \+ cardio/, 'cardioWeek');
+    await page.goto('/recovery');
+    const rmssd = page.getByRole('spinbutton', { name: 'RMSSD' });
+    const nap = page.getByRole('button', { name: '20 min', exact: true });
+    // Retried: a tap that lands before the page is ready is dropped.
+    await expect(async () => {
+      if (!(await rmssd.isVisible())) await page.getByRole('button', { name: /^Morning HRV/ }).click({ timeout: 2_000 });
+      await expect(rmssd).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 20_000 });
+    await page.getByRole('button', { name: /^Nap/ }).click();
+    await expect(rmssd).toBeEnabled();
+    await rmssd.fill('42');
+    await page.getByRole('button', { name: 'Save HRV' }).click();
+    // The nap card adds to the saved row, so wait until the page has it.
+    await expect(page.getByRole('button', { name: /^Morning HRV.*42/ })).toBeVisible();
+    await nap.click();
+    await expect
+      .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('e2e:db:readiness_logs') ?? '[]')))
+      .toContainEqual(expect.objectContaining({ hrv_rmssd: 42, nap_duration_min: 20 }));
+
+    await page.goto('/');
+    const card = page.getByRole('region', { name: 'Cardio day' });
+    await expect(card).toBeVisible();
+    await openMore(page);
+    await expect(page.getByText(/Did you train/)).toHaveCount(0);
+    await card.getByRole('button', { name: 'Do U2 instead' }).click();
+    await expectReadinessNeeded(page, 'U2');
+  });
+
   test('Sunday: a rest day in the cardio week, and an ordinary day in the rotation', async ({ page }) => {
     await installFixedClock(page, fixedNowPlusDays(6));
     await saveFormat(page, /^Upper\/lower \+ cardio/, 'cardioWeek');
