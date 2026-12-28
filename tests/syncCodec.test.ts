@@ -64,6 +64,8 @@ describe('check-in fields round-trip (task 006)', () => {
       energy: 2,
       focus: 4,
       irritability: 2,
+      anxiety: 4,
+      hunger: 1,
       schoolLoad: 0,
       sleepHours: 6.5,
       tags: ['school', 'Sarah'],
@@ -71,7 +73,7 @@ describe('check-in fields round-trip (task 006)', () => {
       workDay: true,
     };
     const remote = toRemote(local);
-    expect(remote).toMatchObject({ mood: 3, energy: 2, focus: 4, irritability: 2, school_load: 0, sleep_hours: 6.5, tags: ['school', 'Sarah'] });
+    expect(remote).toMatchObject({ mood: 3, energy: 2, focus: 4, irritability: 2, anxiety: 4, hunger: 1, school_load: 0, sleep_hours: 6.5, tags: ['school', 'Sarah'] });
     expect(fromRemote<StressLog>(remote)).toEqual(local);
   });
 
@@ -89,12 +91,14 @@ describe('check-in fields round-trip (task 006)', () => {
       energy: null,
       focus: null,
       irritability: null,
+      anxiety: null,
+      hunger: null,
       school_load: null,
       sleep_hours: null,
       tags: null,
     });
     expect(row).toEqual({ id: 'st-old', date: '2026-11-01', loggedAt: '2026-11-01T14:00:00.000Z', rating: 4, kidsDay: true });
-    for (const k of ['mood', 'energy', 'focus', 'irritability', 'schoolLoad', 'sleepHours', 'tags'] as const) expect(k in row).toBe(false);
+    for (const k of ['mood', 'energy', 'focus', 'irritability', 'anxiety', 'hunger', 'schoolLoad', 'sleepHours', 'tags'] as const) expect(k in row).toBe(false);
   });
 
   it('round-trips painSite on readiness rows, and omits it when null', () => {

@@ -31,6 +31,8 @@ Append new rows; don't edit old ones.
 | 2026-12-25 | Supplements ask about yesterday, on Today and Daily Check-In; a row's `date` stays the day they were taken | Tristian: asking about the day before makes more sense, as today isn't over. History and the export keep their meaning (task 021) |
 | 2026-12-25 | Day's notes and Macro trend hint live only on Daily Check-In; the hint is a row there, not a banner | Tristian asked to move them off Today; the banner vanished when there was no hint (task 021) |
 | 2026-12-25 | Oral health moves from Daily Check-In to Today and asks about yesterday, like supplements | Tristian asked for it there (task 021) |
+| 2026-12-27 | Anxiety and hunger are required 1–5 ratings in Check in, after Stress | They follow the other five ratings, so every check-in is complete (task 022) |
+| 2026-12-27 | A check-in's anxiety marks high-anxiety days for the relationship check-in and export; neither rating feeds support offers, the recovery score or prescriptions | Without it the export would report no high-anxiety days while anxiety is being logged (task 022) |
 
 ## Automation readiness
 

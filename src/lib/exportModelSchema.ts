@@ -5,6 +5,8 @@ import type { DirtyRow } from './db';
  * (independent of Dexie `SCHEMA_VERSION`).
  *
  * Changelog:
+ * - 35: `stress_logs[]` adds anxiety and hunger, null when not logged. High-anxiety days use the check-in's anxiety.
+ *   Payload `schemaVersion` is 45.
  * - 34: `kids_day_logs[]` added, one row per answered day. `stress_daily_summaries[].kidsDay` uses the same answer.
  *   Payload `schemaVersion` is 44.
  * - 33: `bonk_drinks[]` added. Payload `schemaVersion` is 43.
@@ -19,7 +21,7 @@ import type { DirtyRow } from './db';
  * - 30: `stress_logs[]` (general check-in) adds mood, energy, focus, irritability, schoolLoad, sleepHours, tags; `readiness_logs[]`
  *   adds painSite. All are null when not logged. Payload `schemaVersion` is 40.
  */
-export const EXPORT_SCHEMA_VERSION = 34;
+export const EXPORT_SCHEMA_VERSION = 35;
 import {
   NUTRITION_DAY_TYPES,
   SESSION_LABEL_TYPES,
@@ -461,6 +463,8 @@ function stressFields(): SchemaEntry {
       energy: '1–5 | null (1 = drained, 5 = charged)',
       focus: '1–5 | null (1 = scattered, 5 = locked in)',
       irritability: '1–5 | null (1 = not at all, 5 = very)',
+      anxiety: '1–5 | null (1 = calm, 5 = very anxious)',
+      hunger: '1–5 | null (1 = not hungry, 5 = very hungry)',
       schoolLoad: '0–3 | null (0 = none, 3 = heavy)',
       sleepHours: 'number | null',
       tags: 'string[] | null',

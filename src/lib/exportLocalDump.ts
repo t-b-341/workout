@@ -81,7 +81,7 @@ import { todayIso } from './time';
  * Export payload schema — bump when top-level export shape changes.
  * 39: `recovery_scores[]` — missing pillar and composite scores are null, not a placeholder 60.
  */
-const FULL_LOCAL_EXPORT_SCHEMA_VERSION = 44;
+const FULL_LOCAL_EXPORT_SCHEMA_VERSION = 45;
 
 const MEANINGFUL_META_PREFIXES = [
   'workout:supplements:v1:',
@@ -109,15 +109,17 @@ export type ExportedBodyMeasurementLog = Omit<BodyMeasurementLog, 'bicep' | 'thi
   thigh: number | null;
 };
 
-/** Check-in row in the export: task 006 fields always present, null when not logged. */
+/** Check-in row in the export: task 006 and 022 fields always present, null when not logged. */
 export type ExportedStressLog = Omit<
   StressLog,
-  'mood' | 'energy' | 'focus' | 'irritability' | 'schoolLoad' | 'sleepHours' | 'tags'
+  'mood' | 'energy' | 'focus' | 'irritability' | 'anxiety' | 'hunger' | 'schoolLoad' | 'sleepHours' | 'tags'
 > & {
   mood: StressLog['mood'] | null;
   energy: StressLog['energy'] | null;
   focus: StressLog['focus'] | null;
   irritability: StressLog['irritability'] | null;
+  anxiety: StressLog['anxiety'] | null;
+  hunger: StressLog['hunger'] | null;
   schoolLoad: StressLog['schoolLoad'] | null;
   sleepHours: number | null;
   tags: string[] | null;
@@ -134,6 +136,8 @@ export function toExportedStressLog(s: StressLog): ExportedStressLog {
     energy: s.energy ?? null,
     focus: s.focus ?? null,
     irritability: s.irritability ?? null,
+    anxiety: s.anxiety ?? null,
+    hunger: s.hunger ?? null,
     schoolLoad: s.schoolLoad ?? null,
     sleepHours: s.sleepHours ?? null,
     tags: s.tags ?? null,

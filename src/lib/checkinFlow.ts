@@ -14,7 +14,7 @@ export const CHECKIN_FRESH_MS = 4 * 60 * 60 * 1000;
 /** The fields of a check-in (`StressLog`) row this module reads. Full `StressLog` rows can be passed. */
 export type CheckinLike = Pick<
   StressLog,
-  'loggedAt' | 'mood' | 'energy' | 'focus' | 'irritability' | 'schoolLoad' | 'sleepHours'
+  'loggedAt' | 'mood' | 'energy' | 'focus' | 'irritability' | 'anxiety' | 'hunger' | 'schoolLoad' | 'sleepHours'
 >;
 
 export type CheckinFlowMode = 'checkin' | 'train';
@@ -41,10 +41,17 @@ function localDay(d: Date): string {
 
 /**
  * A row counts as a Core check-in only if it has every Core answer (mood, energy, focus,
- * irritability; stress `rating` is always present). Old stress-only rows don't count.
+ * irritability, anxiety, hunger; stress `rating` is always present). Older rows without them don't count.
  */
 function hasCore(row: CheckinLike): boolean {
-  return row.mood != null && row.energy != null && row.focus != null && row.irritability != null;
+  return (
+    row.mood != null &&
+    row.energy != null &&
+    row.focus != null &&
+    row.irritability != null &&
+    row.anxiety != null &&
+    row.hunger != null
+  );
 }
 
 /**
@@ -152,6 +159,8 @@ export type CoreAnswers = {
   irritability: Scale5;
   /** Stress, saved as `rating` (1 = calm, 5 = very stressed). */
   stress: Scale5;
+  anxiety: Scale5;
+  hunger: Scale5;
 };
 
 /**
@@ -187,6 +196,8 @@ export function buildCheckinRow({
     energy: core.energy,
     focus: core.focus,
     irritability: core.irritability,
+    anxiety: core.anxiety,
+    hunger: core.hunger,
     ...(schoolLoad != null ? { schoolLoad } : {}),
     ...(sleepHours != null ? { sleepHours } : {}),
     ...(comment ? { comment } : {}),
