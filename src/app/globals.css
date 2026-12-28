@@ -14,6 +14,13 @@
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
+:root {
+  /* Height of the bottom nav buttons. Anything that sits above the nav is offset from this. */
+  --nav-height: 5rem;
+  /* The whole bar, including the iPhone home indicator. */
+  --nav-space: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px));
+}
+
 html, body { background: var(--color-bg); color: var(--color-text); }
 body { font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
 

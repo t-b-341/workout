@@ -681,14 +681,13 @@ export function TodayView() {
           onClose={() => setShowStoicMoment(false)}
         />
       )}
-      {/* Overwhelm Protocol floating trigger. Hidden dock: 5rem above the
-          viewport bottom (bottom-20) plus the home-indicator inset, so it
-          stays above the nav. Open dock: another 4rem clears the dock. */}
+      {/* Overwhelm Protocol floating trigger. Hidden dock: 1rem
+          above the nav. Open dock: another 4rem clears the dock. */}
       <div
         className={`fixed right-4 z-40 ${
           sessionDockVisible
-            ? 'bottom-[calc(4rem+max(env(safe-area-inset-bottom),0px)+5rem)]'
-            : 'bottom-[calc(5rem+max(env(safe-area-inset-bottom),0px))]'
+            ? 'bottom-[calc(var(--nav-space)+5rem)]'
+            : 'bottom-[calc(var(--nav-space)+1rem)]'
         }`}
       >
         <button

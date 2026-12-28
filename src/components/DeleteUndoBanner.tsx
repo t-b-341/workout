@@ -50,7 +50,7 @@ export function DeleteUndoBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-0 bottom-28 z-[100] px-4 pb-2 flex justify-center pointer-events-none"
+      className="fixed inset-x-0 bottom-[calc(var(--nav-space)+2rem)] z-[100] px-4 pb-2 flex justify-center pointer-events-none"
     >
       <div className="pointer-events-auto flex items-center gap-3 rounded-xl border border-zinc-700 bg-zinc-900/98 backdrop-blur shadow-lg px-3 py-2.5 max-w-md w-full">
         <p className="flex-1 min-w-0 text-sm text-zinc-200">

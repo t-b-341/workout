@@ -48,6 +48,22 @@ test.describe('signed-in app', () => {
     });
   }
 
+  test('bottom nav buttons are at least 80px tall and never cover the end of a page', async ({ page }) => {
+    for (const path of ['/', '/recovery', '/history', '/cardio', '/program']) {
+      await page.goto(path);
+      const nav = page.getByRole('navigation');
+      await expect(nav.getByRole('link', { name: 'Today' })).toBeVisible();
+      for (const button of await nav.locator('a, button').all()) {
+        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(80);
+      }
+      const clearance = await page.evaluate(() => {
+        const main = document.querySelector('main')!;
+        return parseFloat(getComputedStyle(main).paddingBottom) - document.querySelector('nav')!.getBoundingClientRect().height;
+      });
+      expect(clearance, path).toBeGreaterThan(0);
+    }
+  });
+
   test('/program/meso-analysis keeps the bottom nav after reload', async ({ page }) => {
     const errors = collectPageErrors(page);
 
