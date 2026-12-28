@@ -65,4 +65,34 @@ test.describe('program format', () => {
     await expectNoHorizontalOverflow(page);
     expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
   });
+
+  test('Schedule lists the loop as up next, without dates or missed days', async ({ page }) => {
+    await openProgram(page);
+    await chooseFormat(page, /^A\/B\/C rotation/);
+    const upNext = page.getByRole('list', { name: 'Up next' });
+    await expect(upNext.getByRole('button')).toHaveText([
+      /B · L1.*Lower \(Full\)/,
+      /C · U2/,
+      /D · L2/,
+      /E · U3/,
+      /F · L3/,
+      /A · U1/,
+    ]);
+    await expect(page.locator('#schedule-body')).not.toContainText(/missed/i);
+    await expect(page.getByRole('button', { name: 'A · U1', exact: true })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    await upNext.getByRole('button', { name: /C · U2/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Up next: C' });
+    await expect(sheet.getByRole('button', { name: 'Use on Today · U2' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: /skip/i })).toHaveCount(0);
+  });
+
+  test('Schedule shows cardio days that link to Cardio', async ({ page }) => {
+    await openProgram(page);
+    await chooseFormat(page, /^Upper\/lower \+ cardio/);
+    const wednesday = page.locator('#schedule-body').getByRole('link', { name: /Wed 11\/11.*Cardio/ });
+    await expect(wednesday).toHaveAttribute('href', '/cardio');
+    await expect(page.locator('#schedule-body')).not.toContainText('Sun 11/15');
+  });
 });

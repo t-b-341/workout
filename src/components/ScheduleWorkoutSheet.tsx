@@ -16,6 +16,8 @@ export type ScheduleWorkoutPeekRow = {
 
 type Props = {
   row: ScheduleWorkoutPeekRow | null;
+  /** Loop letter when the workout has no date (A/B/C rotation). Replaces the date and hides Skip. */
+  upNextLabel?: string;
   onClose: () => void;
   /** Prescriptions for `row.template.id` only (`undefined` until indexed). */
   templatePrescriptions: Prescription[] | undefined;
@@ -32,6 +34,7 @@ type Props = {
 
 export function ScheduleWorkoutSheet({
   row,
+  upNextLabel,
   onClose,
   templatePrescriptions,
   lifts,
@@ -78,7 +81,7 @@ export function ScheduleWorkoutSheet({
       >
         <div className="p-4 border-b border-zinc-800 shrink-0">
           <h2 id="schedule-workout-title" className="text-lg font-semibold text-zinc-100">
-            {fmtDate(row.date, 'EEEE, MMM d')}
+            {upNextLabel ? `Up next: ${upNextLabel}` : fmtDate(row.date, 'EEEE, MMM d')}
           </h2>
           <p className="text-sm text-zinc-500 mt-1">
             {row.template.id} · {(row.template.name.split('—')[1] ?? row.template.name).trim()}
@@ -109,7 +112,7 @@ export function ScheduleWorkoutSheet({
         </div>
 
         <div className="p-4 border-t border-zinc-800 shrink-0 space-y-2">
-          {row.status === 'today' && (
+          {(upNextLabel || row.status === 'today') && (
             <button
               type="button"
               className="w-full h-11 rounded-xl bg-amber-500 text-zinc-950 text-sm font-semibold"
@@ -119,7 +122,7 @@ export function ScheduleWorkoutSheet({
                 onClose();
               }}
             >
-              Use this day&apos;s workout on Today · {row.template.id}
+              {upNextLabel ? 'Use on Today' : <>Use this day&apos;s workout on Today</>} · {row.template.id}
             </button>
           )}
           <button
@@ -144,7 +147,7 @@ export function ScheduleWorkoutSheet({
               Restore this planned session
             </button>
           )}
-          {(row.status === 'today' || row.status === 'upcoming' || row.status === 'missed') && onSkip && (
+          {!upNextLabel && (row.status === 'today' || row.status === 'upcoming' || row.status === 'missed') && onSkip && (
             <button
               type="button"
               className="w-full h-11 rounded-xl border border-rose-800 bg-rose-950/30 text-rose-200 text-sm font-medium hover:bg-rose-900/40 transition-colors"

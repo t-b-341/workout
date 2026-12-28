@@ -6,6 +6,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import {
   useAllBodyweight,
   useAllBlockTemplates,
+  useAllCardio,
   useAllPhaseGoals,
   useActivePhaseGoal,
   useNutritionSummaryForDateRange,
@@ -72,16 +73,24 @@ import {
   stressLogsByDate,
   upcomingTrainingIsoWeekRange,
 } from '@/lib/exportRoutineMarkdown';
-import { isoWeekOf, startOfWeekIso } from '@/lib/stats';
+import {
+  effectiveHidden,
+  formatOn,
+  rotationLetter,
+  rotationState,
+  visibleRotation,
+  workoutName,
+  type WorkoutId,
+} from '@/lib/programFormat';
+import { useFormatChanges } from '@/lib/programFormatStore';
+import { buildSchedule, type ScheduleRow, type ScheduleWorkoutRow } from '@/lib/programSchedule';
 import { liftForSnap, snapWorkingWeight } from '@/lib/progression';
-import { getAutoRaise } from '@/lib/todayPrefs';
+import { getAutoRaise, useDisabledTemplateIds } from '@/lib/todayPrefs';
 import { MesocycleInsightsSection } from './MesocycleInsightsSection';
 import { SyncDiagnostics } from './SyncDiagnostics';
 import {
   mesocyclePosition,
   useMesoConfig,
-  type MesocycleConfig,
-  type MesocyclePosition,
 } from '@/lib/mesocycle';
 import {
   deriveProgramTargetText,
@@ -152,6 +161,8 @@ export function ProgramEditor() {
   const prescriptions = usePrescriptions(activeId);
   const favoriteLiftIds = useFavoriteLiftIds();
   const favoriteLiftIdSet = useMemo(() => new Set(favoriteLiftIds), [favoriteLiftIds]);
+  const formatChanges = useFormatChanges();
+  const hiddenTemplateIds = useDisabledTemplateIds();
   const mesoCfg = useMesoConfig();
   const [exportMesoStart, setExportMesoStart] = useState('');
   const [exportMesoEnd, setExportMesoEnd] = useState('');
@@ -206,6 +217,15 @@ export function ProgramEditor() {
   }, [lifts, favoriteLiftIds]);
 
   if (!templates || !lifts) return <div className="p-6 text-zinc-500">Loading…</div>;
+
+  const format = formatOn(formatChanges ?? [], todayStr);
+  const loop = visibleRotation(format.rotation, effectiveHidden(templatesProgramOrder, hiddenTemplateIds));
+
+  function workoutButtonLabel(t: SessionTemplate): string {
+    if (format.format === 'standard') return `${t.id} · ${t.name.split('—')[0].trim()}`;
+    const at = format.format === 'rotation' ? loop.indexOf(t.id as WorkoutId) : -1;
+    return at >= 0 ? `${rotationLetter(at)} · ${t.id}` : `${t.id} · ${workoutName(t, format)}`;
+  }
 
   async function update(p: Prescription, patch: Partial<Prescription>) {
     await localUpsert('prescriptions', { ...p, ...patch });
@@ -763,7 +783,7 @@ export function ProgramEditor() {
             key={t.id}
             onClick={() => setTemplateOverride(t.id)}
             className={`h-10 px-3 rounded-lg text-sm ${activeId === t.id ? 'bg-amber-500 text-zinc-950 font-medium' : 'bg-zinc-800'}`}
-          >{t.id} · {t.name.split('—')[0].trim()}</button>
+          >{workoutButtonLabel(t)}</button>
         ))}
       </div>
 
@@ -1634,22 +1654,8 @@ function ProgramTargetsEditor({ lifts }: { lifts: Pick<Lift, 'id' | 'name'>[] })
 const WEEK_OPTIONS = [4, 6, 8, 12] as const;
 type WeekCount = typeof WEEK_OPTIONS[number];
 
-type ScheduleRow = {
-  date: string;            // ISO yyyy-mm-dd
-  dayOfWeek: number;       // 1=Mon..7=Sun
-  template: SessionTemplate;
-  status: 'completed' | 'today' | 'upcoming' | 'missed' | 'partial' | 'skipped';
-  sessionId?: string;
-};
-
-type ScheduleWeek = {
-  weekIndex: number;       // 1-based, Week 1 = current ISO week (legacy fallback label)
-  weekLabel: string;       // ISO week label e.g. 2026-W17
-  weekStart: string;       // ISO date of Monday
-  weekEnd: string;         // ISO date of Sunday
-  rows: ScheduleRow[];
-  meso: MesocyclePosition | null;
-};
+/** A workout to preview: a dated schedule row, or one from the loop with its "Up next" label. */
+type PreviewRow = ScheduleWorkoutRow & { upNextLabel?: string };
 
 function Schedule({
   templates,
@@ -1664,19 +1670,50 @@ function Schedule({
   const sets = useAllSets();
   const meso = useMesoConfig();
   const prescriptionsByTemplate = usePrescriptionsByTemplate();
+  const cardio = useAllCardio();
+  const changes = useFormatChanges();
+  const hidden = useDisabledTemplateIds();
   const [weeksToShow, setWeeksToShow] = useState<WeekCount>(4);
   const [open, setOpen] = useState(true);
-  const [previewRow, setPreviewRow] = useState<ScheduleRow | null>(null);
+  const [previewRow, setPreviewRow] = useState<PreviewRow | null>(null);
 
   const schedulableTemplates = useMemo(
     () => templates.filter((t) => t.id !== 'QUICK'),
     [templates],
   );
 
+  const today = todayIso();
+  const format = formatOn(changes ?? [], today);
+  const inRotation = format.format === 'rotation';
+
   const weeks = useMemo(
-    () => buildSchedule(schedulableTemplates, sessions ?? [], sets ?? [], weeksToShow, meso),
-    [schedulableTemplates, sessions, sets, weeksToShow, meso],
+    () =>
+      buildSchedule({
+        templates: schedulableTemplates,
+        sessions: sessions ?? [],
+        sets: sets ?? [],
+        cardio: cardio ?? [],
+        changes: changes ?? [],
+        hidden,
+        today,
+        weeks: weeksToShow,
+        meso,
+      }),
+    [schedulableTemplates, sessions, sets, cardio, changes, hidden, today, weeksToShow, meso],
   );
+
+  /** One pass of the loop, from the next workout. */
+  const upNext = useMemo((): PreviewRow[] => {
+    if (!inRotation) return [];
+    const loop = visibleRotation(format.rotation, effectiveHidden(schedulableTemplates, hidden));
+    const start = loop.indexOf(rotationState(loop, sessions ?? []).next);
+    return loop.flatMap((_, i) => {
+      const at = (start + i) % loop.length;
+      const template = schedulableTemplates.find((t) => t.id === loop[at]);
+      if (!template) return [];
+      return [{ kind: 'workout' as const, date: today, template, status: 'upcoming' as const, upNextLabel: rotationLetter(at) }];
+    });
+  }, [inRotation, format, schedulableTemplates, hidden, sessions, today]);
 
   return (
     <>
@@ -1692,10 +1729,15 @@ function Schedule({
             Schedule
           </div>
           <div className="text-xs text-zinc-500 ml-4">
-            Next {weeksToShow} weeks · {schedulableTemplates.length}-day split · tap a workout for an estimated preview (no hypothetical progression).
+            {inRotation
+              ? 'In this order, whenever you train'
+              : format.format === 'cardioWeek'
+                ? `Next ${weeksToShow} weeks · upper/lower + cardio`
+                : `Next ${weeksToShow} weeks · ${schedulableTemplates.length}-day split`}{' '}
+            · tap a workout for an estimated preview (no hypothetical progression).
           </div>
         </button>
-        <div className="flex items-center gap-1 rounded-lg bg-zinc-950 border border-zinc-800 p-1">
+        {!inRotation && <div className="flex items-center gap-1 rounded-lg bg-zinc-950 border border-zinc-800 p-1">
           {WEEK_OPTIONS.map((n) => (
             <button
               key={n}
@@ -1705,11 +1747,29 @@ function Schedule({
               }`}
             >{n}w</button>
           ))}
-        </div>
+        </div>}
       </div>
       {open && (
         <div id="schedule-body" className="border-t border-zinc-800 px-2 sm:px-4 pb-4 pt-2 space-y-3">
-          {weeks.map((w) => (
+          {inRotation && (
+            <ol aria-label="Up next" className="rounded-xl border border-zinc-800 overflow-hidden divide-y divide-zinc-800">
+              {upNext.map((r) => (
+                <li key={r.template.id}>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewRow(r)}
+                    className="w-full min-h-11 text-left flex items-center gap-3 px-3 py-2 hover:bg-zinc-800/50 transition-colors"
+                  >
+                    <span className="w-16 shrink-0 text-sm font-mono text-zinc-300">
+                      {r.upNextLabel} · {r.template.id}
+                    </span>
+                    <span className="flex-1 min-w-0 text-sm text-zinc-300 truncate">{workoutName(r.template, format)}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+          {!inRotation && weeks.map((w) => (
             <div
               key={w.weekLabel}
               className={`rounded-xl border overflow-hidden ${
@@ -1738,9 +1798,9 @@ function Schedule({
               <div className="divide-y divide-zinc-800">
                 {w.rows.map((r) => (
                   <ScheduleRowItem
-                    key={`${w.weekLabel}-${r.template.id}-${r.date}`}
+                    key={`${r.date}-${r.kind === 'cardio' ? 'cardio' : r.template.id}`}
                     row={r}
-                    onOpenPreview={() => setPreviewRow(r)}
+                    onOpenPreview={setPreviewRow}
                   />
                 ))}
               </div>
@@ -1751,6 +1811,7 @@ function Schedule({
     </div>
     <ScheduleWorkoutSheet
       row={previewRow}
+      upNextLabel={previewRow?.upNextLabel}
       onClose={() => setPreviewRow(null)}
       templatePrescriptions={
         previewRow == null
@@ -1848,7 +1909,7 @@ function ScheduleRowItem({
   onOpenPreview,
 }: {
   row: ScheduleRow;
-  onOpenPreview: () => void;
+  onOpenPreview: (row: ScheduleWorkoutRow) => void;
 }) {
   const dayName = fmtDate(row.date, 'EEE');
   const monthDay = fmtDate(row.date, 'M/d');
@@ -1858,15 +1919,24 @@ function ScheduleRowItem({
     row.status === 'partial' ? 'bg-amber-900/10' :
     row.status === 'missed' ? 'bg-rose-950/20' :
     row.status === 'skipped' ? 'bg-zinc-950 opacity-60' : '';
+  const rowClass = `w-full text-left flex items-center gap-2 px-3 py-2 ${tone} hover:bg-zinc-800/50 transition-colors`;
+  const day = (
+    <div className="w-14 shrink-0 text-xs text-zinc-500 font-mono">
+      {dayName} <span className="text-zinc-600">{monthDay}</span>
+    </div>
+  );
+  if (row.kind === 'cardio') {
+    return (
+      <Link href="/cardio" className={rowClass}>
+        {day}
+        <div className="flex-1 min-w-0 text-sm text-zinc-300">Cardio</div>
+        <StatusBadge status={row.status} />
+      </Link>
+    );
+  }
   return (
-    <button
-      type="button"
-      onClick={onOpenPreview}
-      className={`w-full text-left flex items-center gap-2 px-3 py-2 ${tone} hover:bg-zinc-800/50 transition-colors`}
-    >
-      <div className="w-14 shrink-0 text-xs text-zinc-500 font-mono">
-        {dayName} <span className="text-zinc-600">{monthDay}</span>
-      </div>
+    <button type="button" onClick={() => onOpenPreview(row)} className={rowClass}>
+      {day}
       <div className="w-10 shrink-0 text-sm font-mono text-zinc-300">{row.template.id}</div>
       <div className="flex-1 min-w-0 text-sm text-zinc-300 truncate">
         {row.template.name.split('—')[1]?.trim() ?? row.template.name}
@@ -1891,80 +1961,6 @@ function StatusBadge({ status }: { status: ScheduleRow['status'] }) {
       {label || '—'}
     </span>
   );
-}
-
-function buildSchedule(
-  templates: SessionTemplate[],
-  sessions: SessionLog[],
-  sets: SetLog[],
-  weeksToShow: WeekCount,
-  meso: MesocycleConfig | undefined,
-): ScheduleWeek[] {
-  const today = todayIso();
-  const currentWeek = isoWeekOf(today);
-
-  // Index sessions and sets for fast lookup.
-  const sessionsByKey = new Map<string, SessionLog>();
-  for (const s of sessions) {
-    sessionsByKey.set(`${s.date}:${s.templateId}`, s);
-  }
-  const setCountBySession = new Map<string, number>();
-  for (const x of sets) {
-    setCountBySession.set(x.sessionLogId, (setCountBySession.get(x.sessionLogId) ?? 0) + 1);
-  }
-
-  const sortedTemplates = templates
-    .filter((t) => t.id !== 'QUICK')
-    .sort((a, b) => a.dayOfWeek - b.dayOfWeek);
-  const out: ScheduleWeek[] = [];
-
-  for (let i = 0; i < weeksToShow; i++) {
-    const weekLabel = addWeeksToIsoWeek(currentWeek, i);
-    const weekStart = startOfWeekIso(weekLabel);
-    const weekEnd = addDaysIso(weekStart, 6);
-    const rows: ScheduleRow[] = sortedTemplates.map((t) => {
-      const date = addDaysIso(weekStart, t.dayOfWeek - 1);
-      const session = sessionsByKey.get(`${date}:${t.id}`);
-      const setCount = session ? (setCountBySession.get(session.id) ?? 0) : 0;
-      let status: ScheduleRow['status'];
-      if (session?.sessionStatus === 'skipped') {
-        status = 'skipped';
-      } else if (session?.completedAt) {
-        status = 'completed';
-      } else if (date === today) {
-        status = 'today';
-      } else if (setCount > 0) {
-        status = 'partial';
-      } else if (date < today) {
-        status = 'missed';
-      } else {
-        status = 'upcoming';
-      }
-      return { date, dayOfWeek: t.dayOfWeek, template: t, status, sessionId: session?.id };
-    });
-    out.push({
-      weekIndex: i + 1,
-      weekLabel,
-      weekStart,
-      weekEnd,
-      rows,
-      meso: meso ? mesocyclePosition(weekStart, meso) : null,
-    });
-  }
-  return out;
-}
-
-function addDaysIso(iso: string, n: number): string {
-  const d = new Date(iso + 'T00:00:00');
-  d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-
-function addWeeksToIsoWeek(weekLabel: string, n: number): string {
-  // Compute the Monday of that week, add n*7 days, then label that date's ISO week.
-  const monday = startOfWeekIso(weekLabel);
-  const shifted = addDaysIso(monday, n * 7);
-  return isoWeekOf(shifted);
 }
 
 // ---------- Named mesocycles ----------
