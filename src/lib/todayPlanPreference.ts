@@ -42,6 +42,15 @@ export function writeTodayPlanPreference(pref: TodayPlanPreference): void {
   }
 }
 
+export function clearTodayPlanPreference(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    /* ignore private mode */
+  }
+}
+
 /** Calendar day the stored preference applies to (must match for reads). */
 export function todayPlanPreferenceIsForToday(pref: TodayPlanPreference | null): pref is TodayPlanPreference {
   return pref != null && pref.date === todayIso() && pref.templateId !== 'QUICK';

@@ -5,7 +5,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { format } from 'date-fns';
 import { getDb } from './db';
 import { loadWellnessTargets } from './wellnessTargets';
-import { defaultTemplateForLocalDate } from './seed';
+import { formatOn, suggestForDate, suggestedWorkout, type DaySuggestion, type ProgramFormat } from './programFormat';
+import { loadFormatChanges } from './programFormatStore';
+import { getDisabledTemplateIds } from './todayPrefs';
 import { readTodayPlanPreference, todayPlanPreferenceIsForToday } from './todayPlanPreference';
 import { isoWeekString, weekRange, todayIso } from './time';
 import { buildMacroTrendAdvice, priorDatesExclusive } from './macroTrend';
@@ -92,29 +94,42 @@ export function useTemplates() {
 }
 
 /**
+ * What the program format suggests for today, before any pick on Today.
+ * Undefined until everything it depends on has loaded, so a wrong workout never flashes.
+ */
+export function useTodaySuggestion(): { suggestion: DaySuggestion; format: ProgramFormat } | undefined {
+  const date = todayIso();
+  return useLiveQuery(async () => {
+    const db = getDb();
+    const [templates, sessions, hidden, changes] = await Promise.all([
+      db.templates.toArray(),
+      db.session_logs.toArray(),
+      getDisabledTemplateIds(),
+      loadFormatChanges(),
+    ]);
+    if (templates.length === 0) return undefined;
+    const format = formatOn(changes, date);
+    return { suggestion: suggestForDate({ format, templates, hidden, sessions, date }), format };
+  }, [date]);
+}
+
+/**
  * Which program day (template) is “today” for the user: same rules as the Today tab
- * (saved `workout:todayPlan:v1` for the calendar day, else weekly default, else U1).
+ * (a workout picked for the calendar day, else the program format's suggestion, else U1).
+ * On cardio and rest days this is the next workout.
  * Use with `useTodaySession` so readiness / session rows match across tabs.
  */
 export function useTodayPlanTemplateId(): TemplateId {
   const templates = useTemplates();
+  const today = useTodaySuggestion();
   const [chosenTemplateId] = useState<TemplateId | null>(() => {
     if (typeof window === 'undefined') return null;
     const p = readTodayPlanPreference();
     return todayPlanPreferenceIsForToday(p) ? p.templateId : null;
   });
 
-  const validatedChosenTemplateId = useMemo((): TemplateId | null => {
-    if (!chosenTemplateId || chosenTemplateId === 'QUICK' || !templates?.length) return null;
-    return templates.some((t) => t.id === chosenTemplateId) ? chosenTemplateId : null;
-  }, [templates, chosenTemplateId]);
-
-  const suggested = useMemo(() => {
-    if (!templates?.length) return undefined;
-    return defaultTemplateForLocalDate(templates);
-  }, [templates]);
-
-  return validatedChosenTemplateId ?? suggested?.id ?? 'U1';
+  if (chosenTemplateId && templates?.some((t) => t.id === chosenTemplateId)) return chosenTemplateId;
+  return (today && suggestedWorkout(today.suggestion)) ?? 'U1';
 }
 
 export function useTodaySession(templateId: TemplateId): SessionLog | undefined {

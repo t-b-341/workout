@@ -4,11 +4,13 @@ import { useCallback, useMemo, useState } from 'react';
 import {
   useAllSets,
   usePrescriptions,
+  useReadinessForDate,
   useSessionsForDate,
   useTemplates,
 } from '@/lib/hooks';
 import { localDelete, localUpsert } from '@/lib/sync';
 import { deriveSessionStatus } from '@/lib/sessionStatus';
+import { workoutName, type ProgramFormat } from '@/lib/programFormat';
 import { fmtDate, todayIso } from '@/lib/time';
 import type { SessionLog, TemplateId } from '@/lib/types';
 
@@ -16,12 +18,15 @@ const dismissKey = (sessionId: string, date: string) =>
   `workout:ghostPromptDismissed:${date}:${sessionId}`;
 
 export function GhostSessionPromptCard({
+  format,
   onLogNow,
 }: {
+  format: ProgramFormat;
   onLogNow: (templateId: TemplateId) => void;
 }) {
   const date = todayIso();
   const sessionsToday = useSessionsForDate(date);
+  const readinessSessionId = useReadinessForDate(date)?.sessionLogId;
   const allSets = useAllSets();
   const prescriptions = usePrescriptions();
   const templates = useTemplates();
@@ -45,12 +50,14 @@ export function GhostSessionPromptCard({
       // that row is today's plan, not a workout the user forgot to log.
       if (s.startedAt && !s.completedAt) continue;
       if (s.readinessCompletedAt) continue;
+      // Saved to hold today's HRV or nap, not a workout the user forgot to log.
+      if (s.id === readinessSessionId) continue;
       const sets = allSets.filter((st) => st.sessionLogId === s.id);
       if (deriveSessionStatus(s, prescriptions, sets) !== 'ghost') continue;
       out.push(s);
     }
     return out;
-  }, [sessionsToday, prescriptions, allSets, date, dismissed]);
+  }, [sessionsToday, prescriptions, allSets, date, dismissed, readinessSessionId]);
 
   const dismissOne = useCallback((sessionId: string) => {
     try {
@@ -68,8 +75,8 @@ export function GhostSessionPromptCard({
   return (
     <div className="space-y-3">
       {ghostSessions.map((session) => {
-        const templateName =
-          templates.find((t) => t.id === session.templateId)?.name ?? session.templateId;
+        const template = templates.find((t) => t.id === session.templateId);
+        const templateName = template ? workoutName(template, format) : session.templateId;
         const busy = busyId === session.id;
         return (
           <div

@@ -293,11 +293,14 @@ export function checkinStatusLine({
   now,
   templateLabel,
   mode,
+  offDay,
 }: {
   todaysCheckins: readonly CheckinLike[];
   now: Date;
   templateLabel: string;
   mode: SessionLog['mode'];
+  /** "Cardio day" or "Rest day", shown instead of the workout. */
+  offDay?: string | null;
 }): string {
   const today = localDay(now);
   let latest: CheckinLike | undefined;
@@ -306,7 +309,7 @@ export function checkinStatusLine({
     if (localDay(new Date(row.loggedAt)) !== today) continue;
     if (!latest || loggedAtMs(row) >= loggedAtMs(latest)) latest = row;
   }
-  const plan = `${templateLabel} ${mode}`;
+  const plan = offDay ?? `${templateLabel} ${mode}`;
   if (!latest) return `No check-in yet today · ${plan}`;
   const time = format(new Date(latest.loggedAt), 'h:mmaaa');
   const energy = latest.energy != null ? ` · energy ${latest.energy}` : '';

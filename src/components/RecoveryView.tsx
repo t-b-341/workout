@@ -19,6 +19,7 @@ import {
   useStressForDate,
   useTodayPlanTemplateId,
   useTodaySession,
+  useTodaySuggestion,
   useReadinessForSession,
   useReadinessForDate,
   useSessionsForDate,
@@ -45,7 +46,8 @@ import { dayMood } from '@/lib/mood';
 import { relationshipRowSummary } from '@/lib/relationshipSummary';
 import { deriveMealMetrics, sortMealTimestamps } from '@/lib/mealTiming';
 import { replaceMealTimestampsForDay } from '@/lib/nutritionMealQuick';
-import { flushDirty, localDelete, localUpsert } from '@/lib/sync';
+import { plannedSession } from '@/lib/plannedSession';
+import { ensureSessionPersisted, flushDirty, localDelete, localUpsert } from '@/lib/sync';
 import { todayIso } from '@/lib/time';
 import type {
   BodyweightLog,
@@ -1683,6 +1685,16 @@ function RelationshipCheckinCard({ date, checkins }: { date: string; checkins: S
   );
 }
 
+/**
+ * HRV and naps attach to today's session, which the Train check-in creates. Cardio and rest days
+ * have no Train button, so there the cards save the row themselves.
+ */
+function useOffDaySession(date: string): SessionLog | null {
+  const today = useTodaySuggestion();
+  const templateId = useTodayPlanTemplateId();
+  return today && today.suggestion.kind !== 'workout' ? plannedSession(date, templateId) : null;
+}
+
 function NapQuickLogCard({ date }: { date: string }) {
   const existing = useReadinessForDate(date);
   const sessions = useSessionsForDate(date) ?? [];
@@ -1699,7 +1711,8 @@ function NapQuickLogCardForm({
   existing: ReadinessLog | undefined;
   sessions: SessionLog[];
 }) {
-  const anchorSessionId = existing?.sessionLogId ?? sessions[0]?.id;
+  const offDaySession = useOffDaySession(date);
+  const anchorSessionId = existing?.sessionLogId ?? sessions[0]?.id ?? offDaySession?.id;
 
   const [duration, setDuration] = useState(existing?.napDurationMin ?? 0);
   const [timing, setTiming] = useState<'early' | 'late'>(existing?.napTiming ?? 'early');
@@ -1713,6 +1726,7 @@ function NapQuickLogCardForm({
     }
     setDuration(nextDur);
     setTiming(nextTiming);
+    if (offDaySession?.id === anchorSessionId) await ensureSessionPersisted(offDaySession);
     if (existing) {
       const row: ReadinessLog = { ...existing };
       if (nextDur > 0) {
@@ -1807,7 +1821,8 @@ function HrvQuickLogCardForm({
   existing: ReadinessLog | undefined;
   sessions: SessionLog[];
 }) {
-  const anchorSessionId = existing?.sessionLogId ?? sessions[0]?.id;
+  const offDaySession = useOffDaySession(date);
+  const anchorSessionId = existing?.sessionLogId ?? sessions[0]?.id ?? offDaySession?.id;
   const [value, setValue] = useState(existing?.hrvRmssd != null ? String(existing.hrvRmssd) : '');
   const [busy, setBusy] = useState(false);
   const parsed = parseFloat(value);
@@ -1817,6 +1832,7 @@ function HrvQuickLogCardForm({
     if (!anchorSessionId) return;
     setBusy(true);
     try {
+      if (offDaySession?.id === anchorSessionId) await ensureSessionPersisted(offDaySession);
       const row: ReadinessLog = existing
         ? { ...existing }
         : {
