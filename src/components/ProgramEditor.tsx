@@ -96,6 +96,7 @@ import {
 import { MesoBoundaryPromptCard } from './MesoBoundaryPromptCard';
 import { LooseDecimalField, LooseIntField } from './WeightStepper';
 import { PageShell } from './PageShell';
+import { ProgramFormatCard } from './ProgramFormatCard';
 import { ScheduleWorkoutSheet } from './ScheduleWorkoutSheet';
 import { sortLiftsWithFavoritesFirst, toggleFavoriteLift, useFavoriteLiftIds } from '@/lib/favoriteLifts';
 
@@ -747,6 +748,8 @@ export function ProgramEditor() {
           </div>
         </div>
       )}
+
+      <ProgramFormatCard />
 
       <Schedule
         templates={templates}
