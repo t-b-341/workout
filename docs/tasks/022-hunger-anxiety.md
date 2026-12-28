@@ -27,6 +27,6 @@ Ready for review
 
 ## Review notes
 
-- Apply the `20261228024952_checkin_anxiety_hunger.sql` migration before merging. Without it, new check-ins stay on the device and can't upload.
+- `20261228024952_checkin_anxiety_hunger.sql` is applied in production, recorded there as version `20261228030410`.
 
 ## Lessons
