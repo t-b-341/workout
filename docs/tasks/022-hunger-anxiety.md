@@ -27,6 +27,6 @@ Ready for review
 
 ## Review notes
 
-- `20261228024952_checkin_anxiety_hunger.sql` is applied in production, recorded there as version `20261228030410`.
+- `20261228030410_checkin_anxiety_hunger.sql` is applied in production. It was renamed after merging to match the version recorded there; its SQL is unchanged.
 
 ## Lessons
