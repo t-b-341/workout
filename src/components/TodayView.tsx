@@ -16,6 +16,7 @@ import {
   useThisWeekCardio,
   useThisWeekMindfulness,
   useTodaySession,
+  useTodaySuggestion,
 } from '@/lib/hooks';
 import { ensureSessionPersisted, localDelete, localUpsert, flushDirty, persistSessionUpdate } from '@/lib/sync';
 import { fmtDate, todayIso } from '@/lib/time';
@@ -25,7 +26,6 @@ import type {
   PhaseGoal,
   Prescription,
   SessionLog,
-  SessionTemplate,
   SetLog,
   TemplateId,
   TrainingPhaseMode,
@@ -58,7 +58,7 @@ import { TodayEntryButtons } from './TodayEntryButtons';
 import { checkinStatusLine } from '@/lib/checkinFlow';
 import { ReadinessSummary } from './ReadinessSummary';
 import { getDb } from '@/lib/db';
-import { defaultTemplateForLocalDate } from '@/lib/seed';
+import { selectableTemplates, suggestedWorkout, workoutName } from '@/lib/programFormat';
 import {
   readTodayPlanPreference,
   todayPlanPreferenceIsForToday,
@@ -77,6 +77,7 @@ import { PageShell } from './PageShell';
 import { StartWorkoutButton, WorkoutStopwatchBar } from './WorkoutSessionTimer';
 import { MesoBoundaryPromptCard } from './MesoBoundaryPromptCard';
 import { GhostSessionPromptCard } from './GhostSessionPromptCard';
+import { OFF_DAY_LABEL, OffDayCard } from './OffDayCard';
 import { MindfulnessTodayCard } from './MindfulnessTodayCard';
 import { WorkdayCard } from './WorkdayCard';
 import { KidsDayCard } from './KidsDayCard';
@@ -130,25 +131,31 @@ export function TodayView() {
   const hidePrescribed = useHidePrescribed();
   const disabledTemplateIds = useDisabledTemplateIds();
 
-  const programTemplates = useMemo(() => {
-    const base = (templates ?? []).filter((t) => t.id !== 'QUICK');
-    const filtered = base.filter((t) => !disabledTemplateIds.includes(t.id));
-    // Guard: never allow the disable filter to empty the list.
-    return filtered.length > 0 ? filtered : base;
-  }, [templates, disabledTemplateIds]);
+  const today = useTodaySuggestion();
+  const suggestedId = today ? (suggestedWorkout(today.suggestion) ?? 'U1') : null;
 
-  const suggested: SessionTemplate | undefined = useMemo(() => {
-    if (!programTemplates.length) return undefined;
-    return defaultTemplateForLocalDate(programTemplates);
-  }, [programTemplates]);
+  const programTemplates = useMemo(() => {
+    if (!today || !suggestedId) return [];
+    return selectableTemplates(templates ?? [], disabledTemplateIds, suggestedId).map((t) => ({
+      ...t,
+      name: workoutName(t, today.format),
+    }));
+  }, [templates, disabledTemplateIds, today, suggestedId]);
 
   const validatedChosenTemplateId = useMemo((): TemplateId | null => {
     if (!chosenTemplateId || !programTemplates.length) return null;
     return programTemplates.some((t) => t.id === chosenTemplateId) ? chosenTemplateId : null;
   }, [programTemplates, chosenTemplateId]);
 
-  const activeId = validatedChosenTemplateId ?? suggested?.id ?? null;
+  const activeId = validatedChosenTemplateId ?? suggestedId;
   const activeTemplate = programTemplates.find((t) => t.id === activeId);
+  /** A cardio or rest day with no workout picked. */
+  const offDay =
+    today && today.suggestion.kind !== 'workout' && !validatedChosenTemplateId ? today.suggestion : null;
+  const pickTemplate = (id: TemplateId) => {
+    setChosenTemplateId(id);
+    writeTodayPlanPreference({ date: todayIso(), templateId: id });
+  };
   const todayStr = todayIso();
   const storedSession = useTodaySession((activeId ?? 'U1') as TemplateId);
   const draftSession = useMemo((): SessionLog | null => {
@@ -243,11 +250,6 @@ export function TodayView() {
     return sessionFinishHighlights(session, allSets, lifts, allBodyweight ?? [], allReadiness ?? []);
   }, [session, allSets, lifts, allBodyweight, allReadiness]);
 
-  useEffect(() => {
-    if (!session || session.date !== todayIso()) return;
-    writeTodayPlanPreference({ date: session.date, templateId: session.templateId });
-  }, [session]);
-
   const sessionUnlockKey = `${session?.id ?? ''}|${session?.date ?? ''}`;
   const [sessionUnlockKeySeen, setSessionUnlockKeySeen] = useState(sessionUnlockKey);
   const [sundayMondayUnlocked, setSundayMondayUnlocked] = useState(() =>
@@ -262,7 +264,7 @@ export function TodayView() {
     return <QuickSessionView onBack={() => setQuickMode(false)} />;
   }
 
-  if (!templates || !lifts || !activeTemplate || !session) {
+  if (!templates || !lifts || !today || !activeTemplate || !session) {
     return (
       <PageShell className="p-4 space-y-4">
         <PageHeader title="Today" titleAs="p" />
@@ -288,6 +290,7 @@ export function TodayView() {
   const isLocalSunday = new Date(`${todayIso()}T12:00:00`).getDay() === 0;
   const sundayGateActive =
     isLocalSunday
+    && today.format.format === 'standard'
     && !needsReadiness
     && session.mode !== 'skip'
     && !session.startedAt
@@ -295,6 +298,7 @@ export function TodayView() {
     && !sundayMondayUnlocked;
 
   const showSessionDock =
+    !offDay &&
     !needsReadiness &&
     !sundayGateActive &&
     session.mode !== 'skip' &&
@@ -341,16 +345,20 @@ export function TodayView() {
           if (needsReadiness && !hidePrescribed) setCheckinSheet('train');
           else document.getElementById('today-workout')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }}
-        trainLabel={hidePrescribed ? null : `Train · ${activeTemplate.id}${needsReadiness ? '' : ` · ${session.mode}`}`}
+        trainLabel={hidePrescribed || offDay ? null : `Train · ${activeTemplate.id}${needsReadiness ? '' : ` · ${session.mode}`}`}
         statusLine={checkinStatusLine({
           todaysCheckins: todaysCheckins ?? [],
           now: new Date(),
           templateLabel: activeTemplate.id,
           mode: session.mode,
+          offDay: offDay && OFF_DAY_LABEL[offDay.kind],
         })}
       />
       <div id="today-workout" className="space-y-4 scroll-mt-4">
-      {!hidePrescribed && (
+      {!hidePrescribed && offDay && (
+        <OffDayCard kind={offDay.kind} nextWorkout={offDay.nextWorkout} onTrainInstead={pickTemplate} />
+      )}
+      {!hidePrescribed && !offDay && (
         <div className="space-y-3">
           {session.completedAt && (
             <SessionCompleteBanner
@@ -584,12 +592,7 @@ export function TodayView() {
         <div className="space-y-4">
           <MesoBoundaryPromptCard />
           {!hidePrescribed && (
-            <GhostSessionPromptCard
-              onLogNow={(templateId) => {
-                setChosenTemplateId(templateId);
-                writeTodayPlanPreference({ date: todayIso(), templateId });
-              }}
-            />
+            <GhostSessionPromptCard format={today.format} onLogNow={pickTemplate} />
           )}
           {isNewPhaseDay && !phaseTransitionDismissed && activePhase && (
             <PhaseTransitionCard
@@ -598,16 +601,13 @@ export function TodayView() {
             />
           )}
 
-          {!hidePrescribed && (
+          {!hidePrescribed && !offDay && (
             <SessionHeader
               template={activeTemplate}
               session={session}
               templates={programTemplates}
               hideTemplatePicker={sundayGateActive}
-              onTemplateChange={(t) => {
-                setChosenTemplateId(t.id);
-                writeTodayPlanPreference({ date: todayIso(), templateId: t.id });
-              }}
+              onTemplateChange={(t) => pickTemplate(t.id)}
             />
           )}
 
@@ -619,12 +619,9 @@ export function TodayView() {
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => {
-                      setChosenTemplateId(t.id);
-                      writeTodayPlanPreference({ date: todayIso(), templateId: t.id });
-                    }}
+                    onClick={() => pickTemplate(t.id)}
                     className={`py-2.5 px-3 rounded-xl text-sm font-medium border ${
-                      activeId === t.id
+                      activeId === t.id && !offDay
                         ? 'bg-amber-500/15 border-amber-500/50 text-amber-100'
                         : 'bg-zinc-950 border-zinc-800 text-zinc-300'
                     }`}
@@ -665,7 +662,7 @@ export function TodayView() {
           open
           onClose={() => setSessionRecap(null)}
           session={sessionRecap.session}
-          templateName={sessionRecap.templateName}
+          templateName={activeTemplate.name}
           durationMs={sessionRecap.durationMs}
           strengthLbPerHour={sessionRecap.strengthLbPerHour}
           progression={sessionRecap.progression}

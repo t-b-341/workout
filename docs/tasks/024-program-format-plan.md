@@ -85,7 +85,7 @@ Rules the tests don't fully show:
 - `nextWorkout` searches the following 7 days of the week pattern.
 - `slotOn` is only called for `cardioWeek`.
 
-- [ ] **Step 1: Write failing tests** with these cases (loop is `['U1','L1','U2']` unless stated):
+- [x] **Step 1: Write failing tests** with these cases (loop is `['U1','L1','U2']` unless stated):
 
 | Test | Expect |
 |---|---|
@@ -109,10 +109,10 @@ Rules the tests don't fully show:
 | `parseProgramFormat` of `undefined`, `'x'`, `{ rotation: ['U1','U1','ZZ'] }` | default, default, rotation `['U1']` |
 | `workoutName` of U1 | standard `'Monday — Upper (Full)'`, rotation `'Upper (Full)'` |
 
-- [ ] **Step 2:** Run `npx vitest run tests/programFormat.test.ts`. Expected: FAIL, module not found.
-- [ ] **Step 3:** Implement `programFormat.ts`.
-- [ ] **Step 4:** Run it again. Expected: PASS.
-- [ ] **Step 5:** Commit "Add program format rules".
+- [x] **Step 2:** Run `npx vitest run tests/programFormat.test.ts`. Expected: FAIL, module not found.
+- [x] **Step 3:** Implement `programFormat.ts`.
+- [x] **Step 4:** Run it again. Expected: PASS.
+- [x] **Step 5:** Commit "Add program format rules".
 
 ### Task 2: Saving the choice, and the picker
 
@@ -144,14 +144,14 @@ export function clearTodayPlanPreference(): void;
 
 "Edit order" shows for the rotation: each workout in the loop has "Move U1 up", "Move U1 down" and "Remove U1" buttons, and the others have "Add S1". The last one can't be removed. "Edit days" shows for the cardio week: seven selects labelled Monday to Sunday, with the workouts, Cardio and Rest.
 
-- [ ] **Step 1: Write failing unit tests:** `changesFromGroup` sorts by date, whatever the edit order, and ignores items that aren't dates. Two `updateProgramFormat` calls without awaiting the first both apply (mock `settings.ts` with an in-memory map).
-- [ ] **Step 2: Write failing e2e tests** (clock at `FIXED_NOW`, Monday):
+- [x] **Step 1: Write failing unit tests:** `changesFromGroup` sorts by date, whatever the edit order, and ignores items that aren't dates. Two `updateProgramFormat` calls without awaiting the first both apply (mock `settings.ts` with an in-memory map).
+- [x] **Step 2: Write failing e2e tests** (clock at `FIXED_NOW`, Monday):
   - Choose A/B/C rotation. "Next: A (U1)" shows and survives a reload. `serverSettings` has `program:format:v1:2026-11-09` with `format: 'rotation'`.
   - Edit the order: move L1 up and remove U3. "Next: A (L1)" shows. No horizontal overflow, no page errors.
-- [ ] **Step 3:** Run `npx vitest run tests/programFormatStore.test.ts` and `npx playwright test e2e/program-format.spec.ts`. Expected: FAIL.
-- [ ] **Step 4:** Implement the store and card, and mount the card.
-- [ ] **Step 5:** Run both again. Expected: PASS.
-- [ ] **Step 6:** Commit "Add the Current format picker".
+- [x] **Step 3:** Run `npx vitest run tests/programFormatStore.test.ts` and `npx playwright test e2e/program-format.spec.ts`. Expected: FAIL.
+- [x] **Step 4:** Implement the store and card, and mount the card.
+- [x] **Step 5:** Run both again. Expected: PASS.
+- [x] **Step 6:** Commit "Add the Current format picker".
 
 ### Task 3: Schedule follows the format
 
@@ -179,7 +179,7 @@ export function buildSchedule(input: {
 - The sheet gets an optional `upNextLabel` prop. When set, it replaces the date heading, hides Skip and Restore, and shows "Use on Today · L1".
 - A cardio row links to `/cardio` instead of opening the sheet.
 
-- [ ] **Step 1: Write failing tests** (today is Wed 2026-11-11):
+- [x] **Step 1: Write failing tests** (today is Wed 2026-11-11):
 
 | Test | Expect |
 |---|---|
@@ -190,11 +190,11 @@ export function buildSchedule(input: {
 | cardioWeek from 11-11, standard before | Mon and Tue are the standard U1 and L1 |
 | rotation since 11-02, nothing trained | no `missed` row |
 
-- [ ] **Step 2:** Run `npx vitest run tests/programSchedule.test.ts`. Expected: FAIL.
-- [ ] **Step 3:** Move `buildSchedule` out and implement it. Update `Schedule`, the sheet and the Program workout buttons (`workoutName`; "A · U1" in the rotation).
-- [ ] **Step 4:** Add e2e: in the rotation, Schedule lists "Up next" and never shows "missed". In the cardio week, Wednesday shows Cardio.
-- [ ] **Step 5:** Run both. Expected: PASS.
-- [ ] **Step 6:** Commit "Make Schedule follow the program format".
+- [x] **Step 2:** Run `npx vitest run tests/programSchedule.test.ts`. Expected: FAIL.
+- [x] **Step 3:** Move `buildSchedule` out and implement it. Update `Schedule`, the sheet and the Program workout buttons (`workoutName`; "A · U1" in the rotation).
+- [x] **Step 4:** Add e2e: in the rotation, Schedule lists "Up next" and never shows "missed". In the cardio week, Wednesday shows Cardio.
+- [x] **Step 5:** Run both. Expected: PASS.
+- [x] **Step 6:** Commit "Make Schedule follow the program format".
 
 ### Task 4: Today follows the format
 
@@ -215,14 +215,14 @@ Changes:
 - The Sunday screen needs `format === 'standard'`.
 - Workout names on Today use `workoutName`.
 
-- [ ] **Step 1: Write failing e2e tests:**
+- [x] **Step 1: Write failing e2e tests:**
   - Open Today on Monday (U1), switch to a rotation starting with L1, return to Today: "Train · L1".
   - Rotation with U1 finished on 2026-11-02 (`seedHistoryWeeks(1)`): Today shows "Train · L1", with no "Monday" or "Tuesday" in the workout name.
   - Start and finish L1: Today still shows L1 after a reload. With the clock a day later: "Train · U2".
   - Cardio week on Wednesday: "Cardio day", no Train button. Log LISS: "Cardio day · done". "Do U2 instead" brings "Train · U2".
   - Rotation on Sunday: no "Monday's workout" screen.
-- [ ] **Step 2:** Run `npx playwright test e2e/program-format.spec.ts`. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run it again. Expected: PASS.
-- [ ] **Step 5:** Run `npm run check` and `npm run test:e2e`. Expected: all pass, with no existing Today or Sunday test changed.
-- [ ] **Step 6:** Add rows to `docs/decisions.md` (one setting per change date; suggestions are never saved as picks; work shifts don't complete a cardio day). Finish the task file. Commit "Make Today follow the program format", push the branch and open the PR.
+- [x] **Step 2:** Run `npx playwright test e2e/program-format.spec.ts`. Expected: FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run it again. Expected: PASS.
+- [x] **Step 5:** Run `npm run check` and `npm run test:e2e`. Expected: all pass, with no existing Today or Sunday test changed.
+- [x] **Step 6:** Add rows to `docs/decisions.md` (one setting per change date; suggestions are never saved as picks; work shifts don't complete a cardio day). Finish the task file. Commit "Make Today follow the program format", push the branch and open the PR.

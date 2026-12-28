@@ -31,7 +31,7 @@ export function useAutoRaise(): boolean | undefined {
   return useLiveQuery(getAutoRaise, []);
 }
 
-async function getDisabledTemplateIds(): Promise<string[]> {
+export async function getDisabledTemplateIds(): Promise<string[]> {
   return groupIds(await loadSettingGroup(SETTING_KEYS.disabledTemplates));
 }
 

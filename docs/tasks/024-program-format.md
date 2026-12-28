@@ -35,8 +35,8 @@ Choose how training is organized at the top of Program, and have the app follow 
 
 ## Done when
 
-- [ ] `npm run check` passes
-- [ ] `npm run test:e2e` passes
+- [x] `npm run check` passes
+- [x] `npm run test:e2e` passes
 
 ## Files likely touched
 
@@ -44,8 +44,12 @@ See [024-program-format-plan.md](024-program-format-plan.md).
 
 ## Status
 
-Plan awaiting review
+Ready for review
 
 ## Review notes
+
+- The choice is saved under `program:format:v1:<date>`, one row per day it changed.
+- Program adds an old May 20 L1 session by itself, so the browser tests seed a later finished U1 to get a known "next" workout.
+- On WSL, the Playwright browsers stall if they inherit the desktop variables (`WAYLAND_DISPLAY`, `DISPLAY`, `DBUS_SESSION_BUS_ADDRESS`, `PULSE_SERVER`). The browser tests were run with those unset.
 
 ## Lessons

@@ -6,6 +6,7 @@ import {
   parseProgramFormat,
   rotationLetter,
   rotationState,
+  selectableTemplates,
   slotOn,
   suggestForDate,
   visibleRotation,
@@ -169,6 +170,23 @@ describe('stored values', () => {
     const all = TEMPLATES.map((t) => t.id);
     expect(effectiveHidden(TEMPLATES, all)).toEqual([]);
     expect(effectiveHidden(TEMPLATES, ['U1'])).toEqual(['U1']);
+  });
+});
+
+describe('selectableTemplates', () => {
+  const ids = (hidden: string[], suggested: WorkoutId) =>
+    selectableTemplates(TEMPLATES, hidden, suggested).map((t) => t.id);
+
+  it('leaves out hidden workouts and quick sessions', () => {
+    expect(ids(['L1', 'S1'], 'U1').sort()).toEqual(['L2', 'L3', 'U1', 'U2', 'U3']);
+  });
+
+  it('keeps a hidden workout that is suggested, e.g. already trained today', () => {
+    expect(ids(['L1', 'S1'], 'L1')).toContain('L1');
+  });
+
+  it('shows every workout when all are hidden', () => {
+    expect(ids(TEMPLATES.map((t) => t.id), 'U1')).toHaveLength(7);
   });
 });
 

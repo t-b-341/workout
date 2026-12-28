@@ -25,6 +25,11 @@ export type ScheduleWeek = {
   meso: MesocyclePosition | null;
 };
 
+/** Whether planned cardio was done on a date. A work shift is activity, not a cardio session. */
+export function cardioDoneOn(cardio: CardioLog[], date: string): boolean {
+  return cardio.some((c) => c.date === date && c.type !== 'occupational');
+}
+
 /**
  * This week and the ones after it, day by day. Each day follows the format in
  * force on that date, so switching never marks earlier days as missed.
@@ -46,8 +51,6 @@ export function buildSchedule(input: {
   const templateById = new Map<string, SessionTemplate>(templates.map((t) => [t.id, t]));
   const sessionsByKey = new Map(sessions.map((s) => [`${s.date}:${s.templateId}`, s]));
   const sessionsWithSets = new Set(sets.map((x) => x.sessionLogId));
-  // A work shift is activity, not a planned cardio session.
-  const cardioDates = new Set(cardio.filter((c) => c.type !== 'occupational').map((c) => c.date));
 
   const plannedStatus = (date: string): ScheduleStatus =>
     date === today ? 'today' : date < today ? 'missed' : 'upcoming';
@@ -76,7 +79,7 @@ export function buildSchedule(input: {
     const slot = slotOn(format, date, hidden);
     if (slot === 'rest') return [];
     if (slot !== 'cardio') return workoutRow(date, slot);
-    return [{ kind: 'cardio', date, status: cardioDates.has(date) ? 'completed' : plannedStatus(date) }];
+    return [{ kind: 'cardio', date, status: cardioDoneOn(cardio, date) ? 'completed' : plannedStatus(date) }];
   }
 
   const thisMonday = startOfWeekIso(isoWeekOf(today));

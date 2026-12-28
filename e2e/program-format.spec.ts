@@ -1,5 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectPageErrors, expectNoHorizontalOverflow, installFixedClock, serverSettings, signIn } from './helpers';
+import {
+  collectPageErrors,
+  expectNoHorizontalOverflow,
+  expectReadinessNeeded,
+  fixedNowPlusDays,
+  installFixedClock,
+  openMore,
+  serverSettings,
+  signIn,
+  skipReadiness,
+  trainButton,
+} from './helpers';
 import { seedHistoryWeeks } from './seed';
 
 const card = (page: Page) => page.getByRole('region', { name: 'Current format' });
@@ -24,8 +35,9 @@ test.describe('program format', () => {
   test.beforeEach(async ({ context, page }) => {
     await installFixedClock(page);
     await signIn(context);
-    // One finished U1, a week ago (2026-11-02).
-    await page.addInitScript(seedHistoryWeeks, 1);
+    // One finished U1, a week ago (2026-11-02). Seeded once, not on every load, so later sessions stay on the server.
+    await page.goto('/manifest.json');
+    await page.evaluate(seedHistoryWeeks, 1);
   });
 
   test('choosing the rotation is saved, synced and survives a reload', async ({ page }) => {
@@ -94,5 +106,83 @@ test.describe('program format', () => {
     const wednesday = page.locator('#schedule-body').getByRole('link', { name: /Wed 11\/11.*Cardio/ });
     await expect(wednesday).toHaveAttribute('href', '/cardio');
     await expect(page.locator('#schedule-body')).not.toContainText('Sun 11/15');
+  });
+
+  /** Choose a format in Program and wait until it is saved. */
+  async function saveFormat(page: Page, name: RegExp, id: string) {
+    await openProgram(page);
+    await chooseFormat(page, name);
+    await expect
+      .poll(async () => Object.entries(await serverSettings(page)).filter(([key]) => key.startsWith('program:format')))
+      .toEqual([[expect.any(String), expect.objectContaining({ format: id })]]);
+  }
+
+  test('Today moves to the next workout in the loop as soon as the format changes', async ({ page }) => {
+    await page.goto('/');
+    await expectReadinessNeeded(page, 'U1');
+    await saveFormat(page, /^A\/B\/C rotation/, 'rotation');
+    await page.goto('/');
+    await expectReadinessNeeded(page, 'L1');
+    await openMore(page);
+    await expect(page.getByRole('heading', { name: 'Lower (Full)', exact: true })).toBeVisible();
+  });
+
+  test('a finished workout stays on Today until tomorrow', async ({ page }) => {
+    await saveFormat(page, /^A\/B\/C rotation/, 'rotation');
+    await page.goto('/');
+    await expectReadinessNeeded(page, 'L1');
+    await skipReadiness(page);
+    await page.getByRole('button', { name: 'Start workout' }).click();
+    await page.getByRole('button', { name: '5', exact: true }).click();
+    await page.getByRole('button', { name: 'Log set', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Finish session' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByText('You can still edit sets below.')).toBeVisible();
+
+    await page.goto('/');
+    await expect(trainButton(page)).toHaveText(/^Train · L1/);
+    await expect(page.getByText('You can still edit sets below.')).toBeVisible();
+
+    await installFixedClock(page, fixedNowPlusDays(1));
+    await page.goto('/');
+    await expectReadinessNeeded(page, 'U2');
+  });
+
+  test('a cardio day asks for cardio and still offers the next workout', async ({ page }) => {
+    const errors = collectPageErrors(page);
+    await installFixedClock(page, fixedNowPlusDays(2));
+    await saveFormat(page, /^Upper\/lower \+ cardio/, 'cardioWeek');
+    await page.goto('/');
+    const card = page.getByRole('region', { name: 'Cardio day' });
+    await expect(card).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('checkin-status')).toHaveText('No check-in yet today · Cardio day');
+    await expect(trainButton(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Start workout' })).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+
+    await card.getByRole('link', { name: 'Log cardio' }).click();
+    await page.getByRole('button', { name: 'Log LISS' }).click();
+    await expect(page.getByText('No cardio logged yet this week.')).toHaveCount(0);
+    await page.goto('/');
+    await expect(card.getByRole('heading', { name: 'Cardio day · done' })).toBeVisible();
+
+    await card.getByRole('button', { name: 'Do U2 instead' }).click();
+    await expectReadinessNeeded(page, 'U2');
+    await expect(card).toHaveCount(0);
+    expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
+  });
+
+  test('Sunday: a rest day in the cardio week, and an ordinary day in the rotation', async ({ page }) => {
+    await installFixedClock(page, fixedNowPlusDays(6));
+    await saveFormat(page, /^Upper\/lower \+ cardio/, 'cardioWeek');
+    await page.goto('/');
+    await expect(page.getByRole('region', { name: 'Rest day' })).toContainText('Nothing planned today.');
+
+    await saveFormat(page, /^A\/B\/C rotation/, 'rotation');
+    await page.goto('/');
+    await expectReadinessNeeded(page, 'L1');
+    await skipReadiness(page);
+    await expect(page.getByText("Monday's workout", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
   });
 });

@@ -34,6 +34,9 @@ Append new rows; don't edit old ones.
 | 2026-12-27 | Anxiety and hunger are required 1–5 ratings in Check in, after Stress | They follow the other five ratings, so every check-in is complete (task 022) |
 | 2026-12-27 | A check-in's anxiety marks high-anxiety days for the relationship check-in and export; neither rating feeds support offers, the recovery score or prescriptions | Without it the export would report no high-anxiety days while anxiety is being logged (task 022) |
 | 2026-12-27 | Bottom nav buttons are 80px tall, set by `--nav-height`; everything above the nav is placed from it | Tristian wants easier taps on a phone, and Start workout still fits on both e2e phones (task 023) |
+| 2026-12-27 | Store the program format as one synced setting per change date | Past days keep the format they were planned under, with no migration (task 024) |
+| 2026-12-27 | Save a workout as today's pick only when it is tapped, never when it is suggested | A saved suggestion would stick after the format changes (task 024) |
+| 2026-12-27 | Work shifts don't complete a cardio day | They are activity, not a planned session (task 024) |
 
 ## Automation readiness
 

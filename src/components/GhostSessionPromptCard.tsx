@@ -9,6 +9,7 @@ import {
 } from '@/lib/hooks';
 import { localDelete, localUpsert } from '@/lib/sync';
 import { deriveSessionStatus } from '@/lib/sessionStatus';
+import { workoutName, type ProgramFormat } from '@/lib/programFormat';
 import { fmtDate, todayIso } from '@/lib/time';
 import type { SessionLog, TemplateId } from '@/lib/types';
 
@@ -16,8 +17,10 @@ const dismissKey = (sessionId: string, date: string) =>
   `workout:ghostPromptDismissed:${date}:${sessionId}`;
 
 export function GhostSessionPromptCard({
+  format,
   onLogNow,
 }: {
+  format: ProgramFormat;
   onLogNow: (templateId: TemplateId) => void;
 }) {
   const date = todayIso();
@@ -68,8 +71,8 @@ export function GhostSessionPromptCard({
   return (
     <div className="space-y-3">
       {ghostSessions.map((session) => {
-        const templateName =
-          templates.find((t) => t.id === session.templateId)?.name ?? session.templateId;
+        const template = templates.find((t) => t.id === session.templateId);
+        const templateName = template ? workoutName(template, format) : session.templateId;
         const busy = busyId === session.id;
         return (
           <div

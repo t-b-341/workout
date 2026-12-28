@@ -22,7 +22,7 @@ export function changesFromGroup({ items }: SettingGroup): FormatChange[] {
     .sort((a, b) => a.from.localeCompare(b.from));
 }
 
-async function loadFormatChanges(): Promise<FormatChange[]> {
+export async function loadFormatChanges(): Promise<FormatChange[]> {
   return changesFromGroup(await loadSettingGroup(PROGRAM_FORMAT_KEY));
 }
 

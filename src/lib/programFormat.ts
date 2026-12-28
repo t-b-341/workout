@@ -67,6 +67,16 @@ export function effectiveHidden(templates: SessionTemplate[], hidden: readonly s
   return templates.some((t) => t.id !== 'QUICK' && !hidden.includes(t.id)) ? hidden : [];
 }
 
+/** The workouts offered on Today. The suggested one always shows, even if it was hidden after training it. */
+export function selectableTemplates(
+  templates: SessionTemplate[],
+  hidden: readonly string[],
+  suggested: WorkoutId,
+): SessionTemplate[] {
+  const off = effectiveHidden(templates, hidden);
+  return templates.filter((t) => t.id !== 'QUICK' && (!off.includes(t.id) || t.id === suggested));
+}
+
 /** The loop without hidden workouts, or the whole loop if that would empty it. */
 export function visibleRotation(rotation: WorkoutId[], hidden: readonly string[]): WorkoutId[] {
   const visible = rotation.filter((id) => !hidden.includes(id));
@@ -146,6 +156,11 @@ export function suggestForDate(input: {
     if (later !== 'cardio' && later !== 'rest') return { kind: slot, nextWorkout: later };
   }
   return { kind: slot, nextWorkout: null };
+}
+
+/** The workout to have ready: today's, or the next one on a cardio or rest day. */
+export function suggestedWorkout(s: DaySuggestion): WorkoutId | null {
+  return s.kind === 'workout' ? s.templateId : s.nextWorkout;
 }
 
 /** 0 -> "A" */

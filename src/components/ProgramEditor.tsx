@@ -19,6 +19,7 @@ import {
   usePrescriptionsByTemplate,
   useSessionsAfterReadiness,
   useTemplates,
+  useTodayPlanTemplateId,
 } from '@/lib/hooks';
 import { buildTenWeekBlock } from '@/lib/blockTemplate';
 import { localDelete, localUpsert, flushDirty, pullAll } from '@/lib/sync';
@@ -56,11 +57,7 @@ import {
 } from '@/lib/complexes';
 import { createClient } from '@/lib/supabase/client';
 import { getDb } from '@/lib/db';
-import { defaultTemplateForLocalDate, sortTemplatesProgramOrder } from '@/lib/seed';
-import {
-  readTodayPlanPreference,
-  todayPlanPreferenceIsForToday,
-} from '@/lib/todayPlanPreference';
+import { sortTemplatesProgramOrder } from '@/lib/seed';
 import { buildFullLocalExport } from '@/lib/exportLocalDump';
 import { ensureMay20HistoricDeadliftSession } from '@/lib/historicSession';
 import { fmtDate, todayIso } from '@/lib/time';
@@ -146,18 +143,9 @@ function guidedExportIntentButtonLabel(opt: SetIntent): string {
 export function ProgramEditor() {
   const templates = useTemplates();
   const lifts = useLifts();
-  const defaultTemplateId = useMemo(
-    () => (templates?.length ? defaultTemplateForLocalDate(templates).id : 'U1'),
-    [templates],
-  );
-  const persistedTodayTemplateId = useMemo((): TemplateId | null => {
-    const p = readTodayPlanPreference();
-    if (!todayPlanPreferenceIsForToday(p) || p.templateId === 'QUICK') return null;
-    return templates?.some((t) => t.id === p.templateId) ? p.templateId : null;
-  }, [templates]);
-  const effectiveProgramTemplateId = persistedTodayTemplateId ?? defaultTemplateId;
+  const todayTemplateId = useTodayPlanTemplateId();
   const [templateOverride, setTemplateOverride] = useState<TemplateId | null>(null);
-  const activeId = templateOverride ?? effectiveProgramTemplateId;
+  const activeId = templateOverride ?? todayTemplateId;
   const prescriptions = usePrescriptions(activeId);
   const favoriteLiftIds = useFavoriteLiftIds();
   const favoriteLiftIdSet = useMemo(() => new Set(favoriteLiftIds), [favoriteLiftIds]);
