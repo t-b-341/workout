@@ -13,7 +13,7 @@ import {
   trainButton,
 } from './helpers';
 
-const CORE = ['Mood', 'Energy', 'Focus', 'Irritability', 'Stress'] as const;
+const CORE = ['Mood', 'Energy', 'Focus', 'Irritability', 'Stress', 'Anxiety', 'Hunger'] as const;
 
 const sheet = (page: Page) => page.getByTestId('checkin-sheet');
 
@@ -74,16 +74,17 @@ test.describe('check in and train', () => {
     await openSheet(page, 'Check in');
     await expect(section(page, 'Training')).toHaveCount(0);
     const save = sheet(page).getByRole('button', { name: 'Save', exact: true });
-    await answerCore(page, { Energy: 4 });
-    await expect(save).toBeDisabled();
     await sheet(page).getByRole('button', { name: 'Light', exact: true }).click();
+    for (const label of CORE.filter((l) => l !== 'Hunger')) await rate(page, label, { Energy: 4, Anxiety: 2 }[label as string] ?? 3);
+    await expect(save).toBeDisabled();
+    await rate(page, 'Hunger', 5);
     await expectNoHorizontalOverflow(page);
     await save.click();
 
     await expect(sheet(page)).toBeHidden();
     await expect(page.getByTestId('checkin-status')).toContainText('Last check-in 10:00am · mood 3 · energy 4');
     await expect.poll(async () => (await stored(page, 'stress_logs')).length).toBe(1);
-    expect((await stored(page, 'stress_logs'))[0]).toMatchObject({ mood: 3, energy: 4, rating: 3, school_load: 1, sleep_hours: 7.5 });
+    expect((await stored(page, 'stress_logs'))[0]).toMatchObject({ mood: 3, energy: 4, rating: 3, anxiety: 2, hunger: 5, school_load: 1, sleep_hours: 7.5 });
     expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
   });
 

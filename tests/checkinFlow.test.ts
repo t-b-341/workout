@@ -22,6 +22,8 @@ const coreRow = (h: number, extra: Partial<CheckinLike> = {}): CheckinLike => ({
   energy: 3,
   focus: 3,
   irritability: 3,
+  anxiety: 3,
+  hunger: 3,
   ...extra,
 });
 
@@ -61,7 +63,7 @@ describe('questionsNeeded', () => {
 
   it('is a strict boundary: 1 ms inside 4 h is fresh, 1 ms outside is stale', () => {
     const at = (ms: number): CheckinLike[] => [
-      { loggedAt: new Date(NOW.getTime() - ms).toISOString(), mood: 3, energy: 3, focus: 3, irritability: 3 },
+      { loggedAt: new Date(NOW.getTime() - ms).toISOString(), mood: 3, energy: 3, focus: 3, irritability: 3, anxiety: 3, hunger: 3 },
     ];
     expect(questionsNeeded({ now: NOW, mode: 'train', todaysCheckins: at(CHECKIN_FRESH_MS - 1) }).core).toBe(false);
     expect(questionsNeeded({ now: NOW, mode: 'train', todaysCheckins: at(CHECKIN_FRESH_MS + 1) }).core).toBe(true);
@@ -77,12 +79,13 @@ describe('questionsNeeded', () => {
     expect(questionsNeeded({ now: NOW, mode: 'train', todaysCheckins: rows }).core).toBe(true);
   });
 
-  it('needs every Core answer: a row missing focus or irritability is not a fresh Core check-in', () => {
-    const noFocus: CheckinLike[] = [{ loggedAt: hoursAgo(1), mood: 3, energy: 3, irritability: 2 }];
-    const noIrritability: CheckinLike[] = [{ loggedAt: hoursAgo(1), mood: 3, energy: 3, focus: 4 }];
-    expect(questionsNeeded({ now: NOW, mode: 'train', todaysCheckins: noFocus }).core).toBe(true);
-    expect(questionsNeeded({ now: NOW, mode: 'train', todaysCheckins: noIrritability }).core).toBe(true);
-  });
+  it.each(['mood', 'energy', 'focus', 'irritability', 'anxiety', 'hunger'] as const)(
+    'needs every Core answer: a row missing %s is not a fresh Core check-in',
+    (key) => {
+      const rows = [coreRow(1, { [key]: undefined })];
+      expect(questionsNeeded({ now: NOW, mode: 'train', todaysCheckins: rows }).core).toBe(true);
+    },
+  );
 
   it('skips Daily when sleep and school load are already logged today', () => {
     const rows = [coreRow(6, { sleepHours: 7, schoolLoad: 2 })];
@@ -233,12 +236,12 @@ describe('applyPainCap', () => {
 });
 
 describe('buildCheckinRow', () => {
-  const core = { mood: 2, energy: 3, focus: 4, irritability: 5, stress: 4 } as const;
+  const core = { mood: 2, energy: 3, focus: 4, irritability: 5, stress: 4, anxiety: 1, hunger: 2 } as const;
   const now = new Date('2026-12-20T14:10:00.000Z');
 
   it('saves all Core answers, with stress as rating', () => {
     const row = buildCheckinRow({ id: 'st-1', now, core });
-    expect(row).toMatchObject({ id: 'st-1', loggedAt: now.toISOString(), rating: 4, mood: 2, energy: 3, focus: 4, irritability: 5 });
+    expect(row).toMatchObject({ id: 'st-1', loggedAt: now.toISOString(), rating: 4, mood: 2, energy: 3, focus: 4, irritability: 5, anxiety: 1, hunger: 2 });
     expect(row.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 

@@ -21,6 +21,11 @@ describe('dayMood', () => {
     });
   });
 
+  it('averages anxiety from the check-ins that have it', () => {
+    const rows = [{ ...checkin('2026-11-09', 3), anxiety: 5 }, { ...checkin('2026-11-09', 3), anxiety: 4 }, checkin('2026-11-09', 3)] as StressLog[];
+    expect(dayMood(rows)).toEqual({ mood: 3, anxiety: 4.5 });
+  });
+
   it('falls back to the mood stored on an older relationship check-in', () => {
     expect(dayMood([checkin('2026-11-09')], legacy(2, 5))).toEqual({ mood: 2, anxiety: 5 });
   });

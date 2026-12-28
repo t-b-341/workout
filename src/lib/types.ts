@@ -719,6 +719,10 @@ export type StressLog = {
   focus?: 1 | 2 | 3 | 4 | 5;
   /** 1 = not at all, 3 = somewhat, 5 = very irritable. */
   irritability?: 1 | 2 | 3 | 4 | 5;
+  /** 1 = calm, 3 = somewhat, 5 = very anxious. */
+  anxiety?: 1 | 2 | 3 | 4 | 5;
+  /** 1 = not hungry, 3 = somewhat, 5 = very hungry. */
+  hunger?: 1 | 2 | 3 | 4 | 5;
   /** School/study load today: 0 = none, 1 = light, 2 = moderate, 3 = heavy. */
   schoolLoad?: 0 | 1 | 2 | 3;
   /** Hours slept last night (asked once per local day). */

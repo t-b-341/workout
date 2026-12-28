@@ -20,6 +20,8 @@ const newStress: StressLog = {
   energy: 2,
   focus: 2,
   irritability: 4,
+  anxiety: 3,
+  hunger: 5,
   schoolLoad: 2,
   sleepHours: 6.5,
   tags: ['school', 'kids'],
@@ -44,6 +46,8 @@ describe('check-in fields in the JSON export', () => {
       energy: 2,
       focus: 2,
       irritability: 4,
+      anxiety: 3,
+      hunger: 5,
       schoolLoad: 2,
       sleepHours: 6.5,
       tags: ['school', 'kids'],
@@ -57,6 +61,8 @@ describe('check-in fields in the JSON export', () => {
       energy: null,
       focus: null,
       irritability: null,
+      anxiety: null,
+      hunger: null,
       schoolLoad: null,
       sleepHours: null,
       tags: null,
@@ -70,7 +76,7 @@ describe('check-in fields in the JSON export', () => {
 
   it('documents the new fields in the export schema', () => {
     const doc = buildExportSchemaDocumentation();
-    for (const f of ['mood', 'energy', 'focus', 'irritability', 'schoolLoad', 'sleepHours', 'tags']) {
+    for (const f of ['mood', 'energy', 'focus', 'irritability', 'anxiety', 'hunger', 'schoolLoad', 'sleepHours', 'tags']) {
       expect(doc.stress_logs?.fields[f]).toBeDefined();
     }
     expect(doc.readiness_logs?.fields.painSite).toBeDefined();

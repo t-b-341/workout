@@ -74,6 +74,8 @@ export function CheckInSheet(props: Props) {
   const [focus, setFocus] = useState(0);
   const [irritability, setIrritability] = useState(0);
   const [stress, setStress] = useState(0);
+  const [anxiety, setAnxiety] = useState(0);
+  const [hunger, setHunger] = useState(0);
   const [schoolLoad, setSchoolLoad] = useState<0 | 1 | 2 | 3 | null>(null);
   const [sleep, setSleep] = useState(7.5);
   const [showSleepMore, setShowSleepMore] = useState(false);
@@ -103,7 +105,7 @@ export function CheckInSheet(props: Props) {
   }
 
   const tiers = todays ? questionsNeeded({ now: tiersAt, mode, todaysCheckins: todays }) : null;
-  const coreDone = mood > 0 && energy > 0 && focus > 0 && irritability > 0 && stress > 0;
+  const coreDone = [mood, energy, focus, irritability, stress, anxiety, hunger].every((v) => v > 0);
   const dailyDone = !tiers?.schoolLoad || schoolLoad !== null;
   const trainingDone = soreness > 0 && motivation > 0 && pain !== null && (!pain || painSite !== null);
   const canSave = !!tiers && (!tiers.core || coreDone) && dailyDone && (!tiers.training || trainingDone);
@@ -122,6 +124,8 @@ export function CheckInSheet(props: Props) {
           focus: focus as Scale5,
           irritability: irritability as Scale5,
           stress: stress as Scale5,
+          anxiety: anxiety as Scale5,
+          hunger: hunger as Scale5,
         },
         schoolLoad: tiers.schoolLoad ? (schoolLoad ?? undefined) : undefined,
         sleepHours: tiers.sleep ? sleep : undefined,
@@ -298,6 +302,8 @@ export function CheckInSheet(props: Props) {
                     highLabel="Very"
                   />
                   <ReadinessScale label="Stress" value={stress} onChange={setStress} lowLabel="Calm" highLabel="Very stressed" />
+                  <ReadinessScale label="Anxiety" value={anxiety} onChange={setAnxiety} lowLabel="Calm" highLabel="Very anxious" />
+                  <ReadinessScale label="Hunger" value={hunger} onChange={setHunger} lowLabel="Not hungry" highLabel="Very hungry" />
                 </section>
               )}
               {tiers.schoolLoad && (

@@ -35,6 +35,13 @@ describe('relationship summaries', () => {
     ]);
   });
 
+  it('marks a high-anxiety day from a same-day check-in', () => {
+    const rows = [checkin('2026-11-09', { connectionRating: 3 })];
+    const logs: StressLog[] = [{ ...mood('2026-11-09', 3), anxiety: 4 }];
+    expect(exportRelationshipCheckins(rows, logs)[0].moodContextNote).toBe('high-anxiety-day');
+    expect(buildRelationshipWeeklySummaries(rows, logs)[0].highAnxietyDays).toBe(1);
+  });
+
   it('still reads mood saved on older check-ins', () => {
     const rows = [checkin('2026-11-09', { moodState: 2, anxietyLevel: 1, connectionRating: 3 })];
     expect(exportRelationshipCheckins(rows, [])[0]).toMatchObject({

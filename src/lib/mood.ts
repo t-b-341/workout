@@ -3,22 +3,22 @@ import type { RelationshipCheckin, StressLog } from './types';
 
 export type DayMood = {
   mood: number;
-  /** Only known for days whose mood came from an older relationship check-in. */
+  /** Null when no check-in that day asked for it (before task 022). */
   anxiety: number | null;
 };
 
-function averageMood(logs: StressLog[]): number | null {
-  const moods = logs.map((l) => l.mood).filter((m) => m != null);
-  return moods.length > 0 ? moods.reduce<number>((sum, m) => sum + m, 0) / moods.length : null;
+function average(logs: StressLog[], key: 'mood' | 'anxiety'): number | null {
+  const values = logs.map((l) => l[key]).filter((v) => v != null);
+  return values.length > 0 ? values.reduce<number>((sum, v) => sum + v, 0) / values.length : null;
 }
 
 /**
- * One day's average mood from its check-ins. Relationship check-ins asked for mood
+ * One day's average mood and anxiety from its check-ins. Relationship check-ins asked for mood
  * themselves before task 007, so theirs is only read when no check-in has one.
  */
 export function dayMood(logs: StressLog[], relationship?: RelationshipCheckin): DayMood | null {
-  const mood = averageMood(logs);
-  if (mood != null) return { mood, anxiety: null };
+  const mood = average(logs, 'mood');
+  if (mood != null) return { mood, anxiety: average(logs, 'anxiety') };
   if (relationship?.moodState == null) return null;
   return { mood: relationship.moodState, anxiety: relationship.anxietyLevel ?? null };
 }
@@ -40,7 +40,7 @@ export function groupByDate(logs: StressLog[]): Map<string, StressLog[]> {
 export function buildWeeklyMood(logs: StressLog[]): Array<{ week: string; avgMood: number }> {
   const byWeek = new Map<string, number[]>();
   for (const [date, rows] of groupByDate(logs)) {
-    const mood = averageMood(rows);
+    const mood = average(rows, 'mood');
     if (mood == null) continue;
     const week = isoWeekStringFromIsoDate(date);
     byWeek.set(week, [...(byWeek.get(week) ?? []), mood]);
