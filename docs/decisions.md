@@ -33,6 +33,7 @@ Append new rows; don't edit old ones.
 | 2026-12-25 | Oral health moves from Daily Check-In to Today and asks about yesterday, like supplements | Tristian asked for it there (task 021) |
 | 2026-12-27 | Anxiety and hunger are required 1–5 ratings in Check in, after Stress | They follow the other five ratings, so every check-in is complete (task 022) |
 | 2026-12-27 | A check-in's anxiety marks high-anxiety days for the relationship check-in and export; neither rating feeds support offers, the recovery score or prescriptions | Without it the export would report no high-anxiety days while anxiety is being logged (task 022) |
+| 2026-12-27 | Bottom nav buttons are 80px tall, set by `--nav-height`; everything above the nav is placed from it | Tristian wants easier taps on a phone, and Start workout still fits on both e2e phones (task 023) |
 
 ## Automation readiness
 

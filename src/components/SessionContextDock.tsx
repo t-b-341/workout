@@ -59,7 +59,7 @@ export function SessionContextDock({ session, prescriptions, allSets }: Props) {
 
   return (
     <div
-      className={`fixed inset-x-0 z-30 pointer-events-none bottom-[calc(4rem+max(env(safe-area-inset-bottom),0px))]`}
+      className={`fixed inset-x-0 z-30 pointer-events-none bottom-(--nav-space)`}
     >
       <div className={`${maxInner} mx-auto px-4 pointer-events-auto`}>
         <div className="flex items-center gap-2 rounded-2xl border border-zinc-700/90 bg-zinc-900/95 px-3 py-2 shadow-lg backdrop-blur-sm">

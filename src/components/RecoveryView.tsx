@@ -2804,7 +2804,7 @@ function NutritionSectionForm({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-24 left-1/2 z-[100] -translate-x-1/2 rounded-lg border border-emerald-700/50 bg-emerald-950/95 px-3 py-2 text-xs font-medium text-emerald-200 shadow-lg"
+          className="fixed bottom-[calc(var(--nav-space)+1rem)] left-1/2 z-[100] -translate-x-1/2 rounded-lg border border-emerald-700/50 bg-emerald-950/95 px-3 py-2 text-xs font-medium text-emerald-200 shadow-lg"
         >
           Defaults saved
         </div>

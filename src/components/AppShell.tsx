@@ -364,7 +364,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <AppShellImportTrigger onError={onImportError} />
         </Suspense>
       )}
-      <main className="flex-1 w-full min-w-0 pb-28 supports-[padding:max(0px)]:pb-[max(7rem,env(safe-area-inset-bottom,0px)+4.5rem)]">
+      <main className="flex-1 w-full min-w-0 pb-[calc(var(--nav-space)+3rem)]">
         {children}
       </main>
       <nav className="fixed bottom-0 inset-x-0 z-40 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur supports-[padding:max(0px)]:pb-[max(env(safe-area-inset-bottom),0px)]">
@@ -377,7 +377,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={t.href}
                 href={t.href}
-                className={`h-16 flex items-center justify-center text-xs sm:text-sm px-0.5 ${active ? 'text-amber-400' : 'text-zinc-400'}`}
+                className={`h-(--nav-height) flex items-center justify-center text-xs sm:text-sm px-0.5 ${active ? 'text-amber-400' : 'text-zinc-400'}`}
               >
                 <span className="min-w-0 truncate text-center leading-tight">{t.label}</span>
               </Link>
@@ -386,7 +386,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={toggleMode}
-            className="h-16 w-12 shrink-0 flex flex-col items-center justify-center gap-0.5 border-l border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/80"
+            className="h-(--nav-height) w-12 shrink-0 flex flex-col items-center justify-center gap-0.5 border-l border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/80"
             aria-label={mode === 'mobile' ? 'Use wide layout for this screen' : 'Use phone-width layout'}
             title={mode === 'mobile' ? 'Wide layout' : 'Phone layout'}
           >
