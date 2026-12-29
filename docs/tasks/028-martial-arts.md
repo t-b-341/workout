@@ -29,7 +29,7 @@ Tristian will take martial arts classes and wants to log which ones they did: Wr
 - [x] No effect on cardio minutes, cardio days or lifting history
 - [x] `npm run check` passes
 - [x] `npm run test:e2e` passes
-- [ ] Migration applied to production, before merging
+- [x] Migration applied to production (version 20261229183024)
 
 ## Files likely touched
 
@@ -37,11 +37,11 @@ src/lib/martialArts.ts (new), src/components/MartialArtsLogger.tsx (new), src/co
 
 ## Status
 
-Ready for review; migration not applied yet
+Ready for review
 
 ## Review notes
 
-- Apply the migration before merging. Until then, classes stay on the device and can't upload.
+- The migration is live. No class has been logged against production yet.
 
 ## Lessons
 
