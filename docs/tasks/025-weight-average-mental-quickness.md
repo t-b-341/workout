@@ -20,7 +20,7 @@ Tristian asked for a 7-day average on the weight tracker, a mental quickness rat
 ## Done when
 
 - [x] `npm run check` passes
-- [ ] `npm run test:e2e` passes
+- [x] `npm run test:e2e` passes (Mobile Chrome locally, both browsers in CI)
 - [ ] The migration is applied in production before merging
 
 ## Files likely touched
