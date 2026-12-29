@@ -989,7 +989,7 @@ export function computeMesoAnalysis(args: {
       }
 
       const stresses = stressBySessionDay.get(s.date) ?? [];
-      if (stresses.some((x) => x.rating >= 4)) highStress.push(pct);
+      if (stresses.some((x) => x.rating != null && x.rating >= 4)) highStress.push(pct);
 
       const rx = rxBySession.get(s.id);
       if (rx) {

@@ -1054,6 +1054,7 @@ function WeeksList({
 function buildWeeklyStress(stressLogs: StressLog[]): Array<{ week: string; avgStress: number }> {
   const byWeek = new Map<string, number[]>();
   for (const s of stressLogs) {
+    if (s.rating == null) continue;
     const week = isoWeekOf(s.date);
     const row = byWeek.get(week) ?? [];
     row.push(s.rating);
@@ -2817,7 +2818,7 @@ function BodyweightList({ logs }: { logs: BodyweightLog[] }) {
   }
 
   const raw = points.map((p) => p.bodyweight);
-  const avg = points.map((p) => p.rolling4w);
+  const avg = points.map((p) => p.avg7d);
   const last = points[points.length - 1];
   const first = points[0];
   const delta = +(last.bodyweight - first.bodyweight).toFixed(1);
@@ -2857,7 +2858,7 @@ function BodyweightList({ logs }: { logs: BodyweightLog[] }) {
           </div>
         </div>
         <div>
-          <div className="text-xs uppercase tracking-wider text-zinc-500 mb-1">Trend (raw + 4-wk rolling avg)</div>
+          <div className="text-xs uppercase tracking-wider text-zinc-500 mb-1">Trend (raw + 7-day avg)</div>
           <Sparkline values={raw} overlay={avg} height={120} />
         </div>
       </div>
@@ -2874,7 +2875,7 @@ function BodyweightList({ logs }: { logs: BodyweightLog[] }) {
               <div className="flex items-baseline gap-2 shrink-0">
                 <div className="text-right">
                   <div className="font-mono text-zinc-100">{p.bodyweight} <span className="text-xs text-zinc-500">lb</span></div>
-                  <div className="text-xs text-zinc-500 font-mono">avg {p.rolling4w.toFixed(1)}</div>
+                  <div className="text-xs text-zinc-500 font-mono">7-day avg {p.avg7d.toFixed(1)}</div>
                 </div>
                 {rowLog && (
                   <button

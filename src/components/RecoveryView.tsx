@@ -28,6 +28,8 @@ import {
 } from '@/lib/hooks';
 import {
   averageStressRating,
+  hasStressRating,
+  type RatedStressLog,
   buildRecoveryScore,
   compositeWeightsForRecovery,
   recoveryInsufficientDataLine,
@@ -134,7 +136,7 @@ function buildTodayPerformanceRecommendations(input: {
   sleepHours?: number;
   /** Previous calendar day’s nutrition — same lagging signal as the recovery composite. */
   nutritionLagged?: NutritionLog;
-  stress?: StressLog[];
+  stress?: RatedStressLog[];
 }): string[] {
   const out: string[] = [];
 
@@ -498,8 +500,7 @@ function caffeineRowSummary(logs: CaffeineLog[] | undefined): string {
   return `${total} mg`;
 }
 
-function stressRowSummary(entries: StressLog[] | undefined): string {
-  const rows = entries ?? [];
+function stressRowSummary(rows: RatedStressLog[]): string {
   if (rows.length === 0) return 'Not logged';
   const only = rows[0];
   if (rows.length === 1 && only) return `rating ${only.rating}`;
@@ -553,7 +554,9 @@ export function RecoveryView() {
   const hydration = useHydrationForDate(date);
   const hydrationLagged = useHydrationForDate(yesterday);
   const sleep = useSleepForDate(date);
-  const stress = useStressForDate(date);
+  const checkins = useStressForDate(date);
+  // Check in no longer asks for stress, so only rows with a rating count here.
+  const stress = useMemo(() => (checkins ?? []).filter(hasStressRating), [checkins]);
   const mindfulness = useMindfulnessForDate(date);
   const todayPlanTemplateId = useTodayPlanTemplateId();
   const session = useTodaySession(todayPlanTemplateId);
@@ -576,7 +579,7 @@ export function RecoveryView() {
         hydration: hydrationLagged,
         nutrition: nutritionLagged,
         readiness,
-        stress: stress ?? [],
+        stress,
         mindfulness: mindfulness ?? [],
         yesterdayReadiness,
       }),
@@ -587,7 +590,7 @@ export function RecoveryView() {
     () => buildTodayPerformanceRecommendations({
       sleepHours: sleep?.sleepHours,
       nutritionLagged,
-      stress: stress ?? [],
+      stress,
     }),
     [sleep, nutritionLagged, stress],
   );
@@ -595,7 +598,7 @@ export function RecoveryView() {
   const compositeExplainWeights = useMemo(
     () =>
       compositeWeightsForRecovery(
-        (stress?.length ?? 0) > 0,
+        stress.length > 0,
         (mindfulness?.length ?? 0) > 0 || readiness?.mindfulnessMinutes != null,
       ),
     [stress, mindfulness, readiness?.mindfulnessMinutes],
@@ -713,7 +716,7 @@ export function RecoveryView() {
           <DayNotesCard date={date} />
         </CollapsibleCard>
         <CollapsibleCard sectionId="checkin-stress" title="Stress check" summary={stressRowSummary(stress)}>
-          <StressSection date={date} entries={stress ?? []} />
+          <StressSection date={date} entries={stress} />
         </CollapsibleCard>
         <CollapsibleCard
           sectionId="checkin-mindfulness"
@@ -727,7 +730,7 @@ export function RecoveryView() {
           title="Relationship"
           summary={relationshipRowSummary(relationship)}
         >
-          <RelationshipCheckinCard date={date} checkins={stress ?? []} />
+          <RelationshipCheckinCard date={date} checkins={checkins ?? []} />
         </CollapsibleCard>
       </CheckinGroup>
 
@@ -1909,7 +1912,7 @@ function StressSection({
   entries,
 }: {
   date: string;
-  entries: StressLog[];
+  entries: RatedStressLog[];
 }) {
   const [rating, setRating] = useState<1 | 2 | 3 | 4 | 5>(3);
   const [commentDraft, setCommentDraft] = useState('');

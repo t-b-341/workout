@@ -18,7 +18,7 @@ import { loadMesoConfig } from './mesocycle';
 import { computeMesoAnalysis } from './mesoAnalysis';
 import { defaultNutritionDayType, resolveNutritionTargetsForDate } from './nutritionDayType';
 import { loadExportProgramTargetsForSummary } from './programExportTargets';
-import { buildRecoveryScoreSeries } from './recovery';
+import { averageStressRating, buildRecoveryScoreSeries, hasStressRating } from './recovery';
 import { loadRecoveryPrefs } from './recoveryPrefs';
 import {
   buildRelationshipWeeklySummaries,
@@ -81,7 +81,7 @@ import { todayIso } from './time';
  * Export payload schema — bump when top-level export shape changes.
  * 39: `recovery_scores[]` — missing pillar and composite scores are null, not a placeholder 60.
  */
-const FULL_LOCAL_EXPORT_SCHEMA_VERSION = 45;
+const FULL_LOCAL_EXPORT_SCHEMA_VERSION = 46;
 
 const MEANINGFUL_META_PREFIXES = [
   'workout:supplements:v1:',
@@ -109,14 +109,17 @@ export type ExportedBodyMeasurementLog = Omit<BodyMeasurementLog, 'bicep' | 'thi
   thigh: number | null;
 };
 
-/** Check-in row in the export: task 006 and 022 fields always present, null when not logged. */
+/** Check-in row in the export: rating and the task 006, 022 and 025 fields always present, null when not logged. */
 export type ExportedStressLog = Omit<
   StressLog,
-  'mood' | 'energy' | 'focus' | 'irritability' | 'anxiety' | 'hunger' | 'schoolLoad' | 'sleepHours' | 'tags'
+  | 'rating' | 'mood' | 'energy' | 'focus' | 'mentalQuickness' | 'irritability' | 'anxiety' | 'hunger'
+  | 'schoolLoad' | 'sleepHours' | 'tags'
 > & {
+  rating: StressLog['rating'] | null;
   mood: StressLog['mood'] | null;
   energy: StressLog['energy'] | null;
   focus: StressLog['focus'] | null;
+  mentalQuickness: StressLog['mentalQuickness'] | null;
   irritability: StressLog['irritability'] | null;
   anxiety: StressLog['anxiety'] | null;
   hunger: StressLog['hunger'] | null;
@@ -132,15 +135,32 @@ export type ExportedReadinessLog = Omit<ReadinessLog, 'painSite'> & {
 export function toExportedStressLog(s: StressLog): ExportedStressLog {
   return {
     ...s,
+    rating: s.rating ?? null,
     mood: s.mood ?? null,
     energy: s.energy ?? null,
     focus: s.focus ?? null,
+    mentalQuickness: s.mentalQuickness ?? null,
     irritability: s.irritability ?? null,
     anxiety: s.anxiety ?? null,
     hunger: s.hunger ?? null,
     schoolLoad: s.schoolLoad ?? null,
     sleepHours: s.sleepHours ?? null,
     tags: s.tags ?? null,
+  };
+}
+
+export function summarizeStressDay(date: string, logs: StressLog[], kidsDay: boolean): StressDailySummary {
+  const avg = averageStressRating(logs);
+  const ratings = logs.filter(hasStressRating).map((l) => l.rating);
+  return {
+    date,
+    avgRating: avg == null ? null : Math.round(avg * 10) / 10,
+    checkInCount: logs.length,
+    minRating: ratings.length > 0 ? Math.min(...ratings) : null,
+    maxRating: ratings.length > 0 ? Math.max(...ratings) : null,
+    workDay: logs.some((l) => l.workDay === true),
+    kidsDay,
+    highStress: ratings.some((r) => r >= 4),
   };
 }
 
@@ -196,12 +216,13 @@ export type HrvSkipSummary = {
   recoveryScoreReliabilityByDay: ExportedRecoveryScoreReliability[];
 };
 
-type StressDailySummary = {
+/** One row per day with a check-in. Ratings are null when none of them has a stress rating. */
+export type StressDailySummary = {
   date: string;
-  avgRating: number;
+  avgRating: number | null;
   checkInCount: number;
-  minRating: number;
-  maxRating: number;
+  minRating: number | null;
+  maxRating: number | null;
   workDay: boolean;
   kidsDay: boolean;
   highStress: boolean;
@@ -867,18 +888,7 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
 
   const stress_daily_summaries: StressDailySummary[] = [...stressByDate.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, logs]) => ({
-      date,
-      avgRating: Math.round(
-        (logs.reduce((sum, l) => sum + l.rating, 0) / logs.length) * 10,
-      ) / 10,
-      checkInCount: logs.length,
-      minRating: Math.min(...logs.map((l) => l.rating)),
-      maxRating: Math.max(...logs.map((l) => l.rating)),
-      workDay: logs.some((l) => l.workDay === true),
-      kidsDay: kidsDates.has(date),
-      highStress: logs.some((l) => l.rating >= 4),
-    }));
+    .map(([date, logs]) => summarizeStressDay(date, logs, kidsDates.has(date)));
 
   const extraDatesForRange = [
     ...nutrition_logs.map((n: NutritionLog) => n.date),

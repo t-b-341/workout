@@ -11,6 +11,7 @@ import {
   recoveryPlan,
   sleepScore,
   stressScoreFromAverageRating,
+  averageStressRating,
 } from '../src/lib/recovery';
 import type { HydrationLog, NutritionLog, ReadinessLog, SleepLog } from '../src/lib/types';
 
@@ -286,6 +287,20 @@ describe('recovery scoring', () => {
     expect(both.mindfulnessScore).toBeDefined();
     expect(stressOnly.mindfulnessScore).toBeUndefined();
     expect(both.compositeScore).not.toBe(stressOnly.compositeScore);
+  });
+
+  it('ignores check-ins without a stress rating', () => {
+    const day = { date: '2026-04-27', loggedAt: '2026-04-27T10:00:00.000Z' };
+    const unrated = { ...day, id: 'c', mood: 3 } as const;
+    const rated = { ...day, id: 's', rating: 4 } as const;
+    const base = {
+      date: '2026-04-27',
+      sleep: { id: 'sl', date: '2026-04-27', sleepHours: 8, sleepQuality: 4 } as const,
+      hydration: { id: 'h', date: '2026-04-26', ouncesActual: 100, ouncesTarget: 100 } as unknown as HydrationLog,
+    };
+    expect(buildRecoveryScore({ ...base, stress: [unrated] })).toEqual(buildRecoveryScore(base));
+    expect(buildRecoveryScore({ ...base, stress: [unrated, rated] })).toEqual(buildRecoveryScore({ ...base, stress: [rated] }));
+    expect(averageStressRating([unrated])).toBeNull();
   });
 
   it('includes stress in composite when stress log present', () => {

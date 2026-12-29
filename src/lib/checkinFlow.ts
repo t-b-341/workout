@@ -14,7 +14,7 @@ export const CHECKIN_FRESH_MS = 4 * 60 * 60 * 1000;
 /** The fields of a check-in (`StressLog`) row this module reads. Full `StressLog` rows can be passed. */
 export type CheckinLike = Pick<
   StressLog,
-  'loggedAt' | 'mood' | 'energy' | 'focus' | 'irritability' | 'anxiety' | 'hunger' | 'schoolLoad' | 'sleepHours'
+  'loggedAt' | 'mood' | 'energy' | 'focus' | 'mentalQuickness' | 'irritability' | 'anxiety' | 'hunger' | 'schoolLoad' | 'sleepHours'
 >;
 
 export type CheckinFlowMode = 'checkin' | 'train';
@@ -41,13 +41,14 @@ function localDay(d: Date): string {
 
 /**
  * A row counts as a Core check-in only if it has every Core answer (mood, energy, focus,
- * irritability, anxiety, hunger; stress `rating` is always present). Older rows without them don't count.
+ * mental quickness, irritability, anxiety, hunger). Older rows without them don't count.
  */
 function hasCore(row: CheckinLike): boolean {
   return (
     row.mood != null &&
     row.energy != null &&
     row.focus != null &&
+    row.mentalQuickness != null &&
     row.irritability != null &&
     row.anxiety != null &&
     row.hunger != null
@@ -120,9 +121,9 @@ export function latestSchoolLoadToday(
   return latestWith(todaysCheckins, 'schoolLoad', now);
 }
 
-/** Offer the thought record / overwhelm protocol when mood ≤ 2 or stress ≥ 4. */
-export function shouldOfferSupport({ mood, stress }: { mood?: number; stress?: number }): boolean {
-  return (mood != null && mood <= 2) || (stress != null && stress >= 4);
+/** Offer the thought record / overwhelm protocol when mood ≤ 2 or anxiety ≥ 4. */
+export function shouldOfferSupport({ mood, anxiety }: { mood?: number; anxiety?: number }): boolean {
+  return (mood != null && mood <= 2) || (anxiety != null && anxiety >= 4);
 }
 
 function isInjurySiteKey(site: string): site is InjurySiteKey {
@@ -156,9 +157,8 @@ export type CoreAnswers = {
   mood: Scale5;
   energy: Scale5;
   focus: Scale5;
+  mentalQuickness: Scale5;
   irritability: Scale5;
-  /** Stress, saved as `rating` (1 = calm, 5 = very stressed). */
-  stress: Scale5;
   anxiety: Scale5;
   hunger: Scale5;
 };
@@ -191,10 +191,10 @@ export function buildCheckinRow({
     id,
     date: localDay(now),
     loggedAt: now.toISOString(),
-    rating: core.stress,
     mood: core.mood,
     energy: core.energy,
     focus: core.focus,
+    mentalQuickness: core.mentalQuickness,
     irritability: core.irritability,
     anxiety: core.anxiety,
     hunger: core.hunger,
