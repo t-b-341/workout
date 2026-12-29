@@ -175,14 +175,14 @@ export function QuickSessionLengthsCard() {
 
   return (
     <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 space-y-2">
-      <div className="text-xs uppercase tracking-wider text-zinc-500">Quick Session lengths</div>
+      <div className="text-xs uppercase tracking-wider text-zinc-500">Quick Session options</div>
       <p className="text-xs text-zinc-500">
         {TIER_NAMES.coffee} always shows. With the others off, Quick Session opens straight to it. Applies on all your devices.
       </p>
       <div className="space-y-1.5">
-        {OPTIONAL_QUICK_TIERS.map((tier) => {
+        {([...OPTIONAL_QUICK_TIERS, 'martial_arts'] as const).map((tier) => {
           const enabled = !disabled.includes(tier);
-          const name = TIER_NAMES[tier];
+          const name = tier === 'martial_arts' ? 'Martial arts' : TIER_NAMES[tier];
           return (
             <div key={tier} className="flex items-center justify-between gap-3">
               <span className="text-sm text-zinc-200">{name}</span>

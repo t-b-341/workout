@@ -83,7 +83,7 @@ export function CardioLogEditSheet({ log, onClose }: Props) {
           <div>
             <div className="text-xs text-zinc-500 uppercase tracking-wider">Type</div>
             <div className="mt-1 text-sm font-medium text-zinc-200">
-              {log.type === 'liss' ? 'LISS' : 'Intervals'}
+              {log.type === 'liss' ? 'LISS' : log.type === 'intervals' ? 'Intervals' : 'On feet'}
             </div>
           </div>
 

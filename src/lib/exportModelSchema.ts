@@ -5,6 +5,10 @@ import type { DirtyRow } from './db';
  * (independent of Dexie `SCHEMA_VERSION`).
  *
  * Changelog:
+ * - 39: `steps_logs[]` added, one row per day with a step total. New `cardio_logs[]` rows are never "occupational".
+ *   Payload `schemaVersion` is 49.
+ * - 38: `martial_arts_logs[]` added, one row per class. Classes are not in `cardio_logs[]` or `session_logs[]`.
+ *   Payload `schemaVersion` is 48.
  * - 37: `sleep_time_logs[]` added, one row per wake-up day with a sleep or wake time. When both are in, that day's later
  *   check-ins and readiness take their sleepHours from them. Payload `schemaVersion` is 47.
  * - 36: `stress_logs[]` adds mentalQuickness, null when not logged. Its `rating` (stress) is null on check-ins that didn't
@@ -26,7 +30,7 @@ import type { DirtyRow } from './db';
  * - 30: `stress_logs[]` (general check-in) adds mood, energy, focus, irritability, schoolLoad, sleepHours, tags; `readiness_logs[]`
  *   adds painSite. All are null when not logged. Payload `schemaVersion` is 40.
  */
-export const EXPORT_SCHEMA_VERSION = 37;
+export const EXPORT_SCHEMA_VERSION = 39;
 import {
   NUTRITION_DAY_TYPES,
   SESSION_LABEL_TYPES,
@@ -501,6 +505,19 @@ function bonkCheckinFields(): SchemaEntry {
   };
 }
 
+function martialArtsFields(): SchemaEntry {
+  return {
+    fields: {
+      id: 'string',
+      date: 'YYYY-MM-DD',
+      discipline: '"wrestling" | "judo" | "bjj" | "mma" | "muay_thai"',
+      durationMin: 'number (not counted as cardio)',
+      notes: 'string | undefined',
+      loggedAt: 'ISO timestamp of the entry, not of the class',
+    },
+  };
+}
+
 function bonkDrinkFields(): SchemaEntry {
   return {
     fields: {
@@ -610,6 +627,16 @@ function kidsDayLogsExportFields(): SchemaEntry {
   };
 }
 
+function stepsLogsExportFields(): SchemaEntry {
+  return {
+    fields: {
+      date: 'YYYY-MM-DD',
+      steps: 'number, typed in by hand (not counted as cardio)',
+      updatedAt: 'ISO-8601',
+    },
+  };
+}
+
 function sleepTimeLogsExportFields(): SchemaEntry {
   return {
     fields: {
@@ -707,6 +734,7 @@ export function buildExportSchemaDocumentation(): Record<string, SchemaEntry> {
     day_notes: dayNoteFields(),
     bonk_checkins: bonkCheckinFields(),
     bonk_drinks: bonkDrinkFields(),
+    martial_arts_logs: martialArtsFields(),
     cbt_thought_records: cbtThoughtRecordFields(),
     stoic_checkins: stoicCheckinFields(),
     mindfulness_logs: mindfulnessFields(),
@@ -720,6 +748,7 @@ export function buildExportSchemaDocumentation(): Record<string, SchemaEntry> {
     workday_logs: workdayLogsExportFields(),
     kids_day_logs: kidsDayLogsExportFields(),
     sleep_time_logs: sleepTimeLogsExportFields(),
+    steps_logs: stepsLogsExportFields(),
     supplement_logs: supplementLogsExportFields(),
     user_goals: userGoalsFields(),
     dirty: dirtyRowFields(),

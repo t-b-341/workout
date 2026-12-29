@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { format } from 'date-fns';
 import { getDb } from './db';
+import { sortClassesNewestFirst } from './martialArts';
 import { loadWellnessTargets } from './wellnessTargets';
 import { formatOn, suggestForDate, suggestedWorkout, type DaySuggestion, type ProgramFormat } from './programFormat';
 import { loadFormatChanges } from './programFormatStore';
@@ -36,6 +37,7 @@ import type {
   SupplementLog,
   BonkCheckin,
   BonkDrink,
+  MartialArtsLog,
   CaffeineLog,
   OralHealthLog,
   PullupLog,
@@ -463,6 +465,11 @@ export function useCaffeineLogsForDate(
       .sortBy('loggedAt'),
     [date],
   );
+}
+
+/** Martial arts classes, newest first. */
+export function useAllMartialArts(): MartialArtsLog[] | undefined {
+  return useLiveQuery(async () => sortClassesNewestFirst(await getDb().martial_arts_logs.toArray()), []);
 }
 
 /** Tapped drinks, oldest first. */
