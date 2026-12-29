@@ -21,7 +21,7 @@ Tristian asked for a 7-day average on the weight tracker, a mental quickness rat
 
 - [x] `npm run check` passes
 - [x] `npm run test:e2e` passes (Mobile Chrome locally, both browsers in CI)
-- [ ] The migration is applied in production before merging
+- [x] The migration is applied in production before merging
 
 ## Files likely touched
 
@@ -33,7 +33,7 @@ Ready for review
 
 ## Review notes
 
-- Apply `20261229032544_checkin_mental_quickness.sql` before merging. Without it the server rejects new check-ins; they wait on the phone.
+- `20261229043719_checkin_mental_quickness.sql` is applied in production. The file was renamed to match the version recorded there; its SQL is unchanged.
 - A check-in without a stress rating isn't listed under Stress check, so it can't be removed from there.
 
 ## Lessons
