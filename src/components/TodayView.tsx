@@ -82,6 +82,7 @@ import { OFF_DAY_LABEL, OffDayCard } from './OffDayCard';
 import { MindfulnessTodayCard } from './MindfulnessTodayCard';
 import { WorkdayCard } from './WorkdayCard';
 import { KidsDayCard } from './KidsDayCard';
+import { SleepTimesRow } from './SleepTimesCard';
 import { useKidsDayForDate } from '@/lib/kidsDay';
 import { OralHealthYesterdayRow } from './OralHealthCard';
 import { SupplementsYesterdayRow } from './SupplementsCard';
@@ -818,6 +819,7 @@ function TodayTrackers({
           <MindfulnessTodayCard session={session} />
         </div>
       </CollapsibleCard>
+      <SleepTimesRow date={date} />
       <CollapsibleCard
         sectionId="workday"
         title="Work day"

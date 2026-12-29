@@ -46,6 +46,11 @@ describe('questionsNeeded', () => {
     });
   });
 
+  it('skips the sleep question when the sleep and wake times give a total', () => {
+    const asked = questionsNeeded({ now: NOW, mode: 'train', todaysCheckins: [], timedSleepHours: 8.25 });
+    expect(asked).toMatchObject({ sleep: false, schoolLoad: true, daily: true });
+  });
+
   it('skips Core on Train after a check-in 3 h ago', () => {
     const rows = [coreRow(3)];
     expect(questionsNeeded({ now: NOW, mode: 'train', todaysCheckins: rows }).core).toBe(false);

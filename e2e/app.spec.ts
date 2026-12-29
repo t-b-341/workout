@@ -422,6 +422,7 @@ test.describe('signed-in app', () => {
     const trackerNames = [
       /^Cardio this week/,
       /^Mindfulness\b/,
+      /^Sleep last night/,
       /^Work day\b/,
       /^Kids day\b/,
       /^Supplements\b/,

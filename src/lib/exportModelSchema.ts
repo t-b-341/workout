@@ -5,6 +5,8 @@ import type { DirtyRow } from './db';
  * (independent of Dexie `SCHEMA_VERSION`).
  *
  * Changelog:
+ * - 37: `sleep_time_logs[]` added, one row per wake-up day with a sleep or wake time. When both are in, that day's later
+ *   check-ins and readiness take their sleepHours from them. Payload `schemaVersion` is 47.
  * - 36: `stress_logs[]` adds mentalQuickness, null when not logged. Its `rating` (stress) is null on check-ins that didn't
  *   ask for stress, and so are `stress_daily_summaries[]` avgRating, minRating and maxRating on days with no rating.
  *   Payload `schemaVersion` is 46.
@@ -24,7 +26,7 @@ import type { DirtyRow } from './db';
  * - 30: `stress_logs[]` (general check-in) adds mood, energy, focus, irritability, schoolLoad, sleepHours, tags; `readiness_logs[]`
  *   adds painSite. All are null when not logged. Payload `schemaVersion` is 40.
  */
-export const EXPORT_SCHEMA_VERSION = 36;
+export const EXPORT_SCHEMA_VERSION = 37;
 import {
   NUTRITION_DAY_TYPES,
   SESSION_LABEL_TYPES,
@@ -608,6 +610,18 @@ function kidsDayLogsExportFields(): SchemaEntry {
   };
 }
 
+function sleepTimeLogsExportFields(): SchemaEntry {
+  return {
+    fields: {
+      date: 'YYYY-MM-DD (the wake-up day)',
+      sleepAt: 'YYYY-MM-DDTHH:mm local time, estimate | null',
+      wakeAt: 'YYYY-MM-DDTHH:mm local time | null',
+      sleepHours: 'number | null (null until both times are logged)',
+      updatedAt: 'ISO-8601',
+    },
+  };
+}
+
 function supplementLogsExportFields(): SchemaEntry {
   return {
     fields: {
@@ -705,6 +719,7 @@ export function buildExportSchemaDocumentation(): Record<string, SchemaEntry> {
     hrv_logs: hrvLogsExportFields(),
     workday_logs: workdayLogsExportFields(),
     kids_day_logs: kidsDayLogsExportFields(),
+    sleep_time_logs: sleepTimeLogsExportFields(),
     supplement_logs: supplementLogsExportFields(),
     user_goals: userGoalsFields(),
     dirty: dirtyRowFields(),

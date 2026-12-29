@@ -16,6 +16,7 @@ import { getDb } from '@/lib/db';
 import { useReadinessForSession } from '@/lib/hooks';
 import { INJURY_SITE_GROUPS } from '@/lib/injurySites';
 import type { ReadinessRecommendation } from '@/lib/recommendMode';
+import { sleepHoursFromTimes, useSleepTimesForDate } from '@/lib/sleepTimes';
 import { flushDirty, localUpsert, persistSessionUpdate } from '@/lib/sync';
 import { todayIso } from '@/lib/time';
 import type { ReadinessLog, SessionLog } from '@/lib/types';
@@ -62,6 +63,7 @@ export function CheckInSheet(props: Props) {
   const today = todayIso();
   // [] when none logged; undefined only while loading (unlike useStressForDate).
   const todays = useLiveQuery(() => getDb().stress_logs.where('date').equals(today).toArray(), [today]);
+  const sleepTimes = useSleepTimesForDate(today);
   // HRV / nap may already be logged on Daily Check-In; keep them and use HRV in the recommendation.
   const existingReadiness = useReadinessForSession(props.mode === 'train' ? props.session.id : undefined);
 
@@ -104,7 +106,10 @@ export function CheckInSheet(props: Props) {
     return <OverwhelmProtocol onClose={onClose} />;
   }
 
-  const tiers = todays ? questionsNeeded({ now: tiersAt, mode, todaysCheckins: todays }) : null;
+  // The Sleep last night card answers the sleep question, and beats an earlier slider answer.
+  const timedSleepHours = sleepTimes && sleepHoursFromTimes(today, sleepTimes);
+  const tiers =
+    todays && sleepTimes ? questionsNeeded({ now: tiersAt, mode, todaysCheckins: todays, timedSleepHours }) : null;
   const coreDone = [mood, energy, focus, mentalQuickness, irritability, anxiety, hunger].every((v) => v > 0);
   const dailyDone = !tiers?.schoolLoad || schoolLoad !== null;
   const trainingDone = soreness > 0 && motivation > 0 && pain !== null && (!pain || painSite !== null);
@@ -128,7 +133,7 @@ export function CheckInSheet(props: Props) {
           hunger: hunger as Scale5,
         },
         schoolLoad: tiers.schoolLoad ? (schoolLoad ?? undefined) : undefined,
-        sleepHours: tiers.sleep ? sleep : undefined,
+        sleepHours: timedSleepHours ?? (tiers.sleep ? sleep : undefined),
         note,
         tags,
       }),
@@ -148,7 +153,8 @@ export function CheckInSheet(props: Props) {
         return;
       }
       // Train: build the recommendation first; rows are written on Start.
-      const sleepHours = tiers.sleep ? sleep : (latestSleepToday(todays ?? [], new Date()) ?? sleep);
+      const sleepHours =
+        timedSleepHours ?? (tiers.sleep ? sleep : (latestSleepToday(todays ?? [], new Date()) ?? sleep));
       const { readiness, recommendation } = buildTrainReadiness({
         session: props.session,
         now: new Date(),

@@ -41,6 +41,8 @@ Append new rows; don't edit old ones.
 | 2026-12-28 | Check in offers support at anxiety 4 or higher instead of stress | It keeps the offer working without the stress question (task 025) |
 | 2026-12-28 | The weight average covers 7 calendar days, not the last 4 weigh-ins | Tristian asked for a 7-day average (task 025) |
 | 2026-12-28 | Oral health "None" is a row with nothing ticked; unticking the last item deletes the row | None is a real answer, and undoing a tap shouldn't record it. No migration needed (task 026) |
+| 2026-12-29 | Sleep and wake times on Today give the hours for Check in and Train; the slider is asked only without them | Tristian picked it: one answer instead of two that could disagree (task 027) |
+| 2026-12-29 | Sleep and wake times are one synced setting per wake-up day | Same as Kids day and Work day, so no migration (task 027) |
 
 ## Automation readiness
 
