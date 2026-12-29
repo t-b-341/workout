@@ -54,7 +54,7 @@ const MODE_LABEL: Record<ReadinessRecommendation['mode'], string> = {
 
 /**
  * Check in / Train sheet (task 006). Asks only the tiers `questionsNeeded()` returns.
- * Check in: saves a stress_logs row, then offers support if mood ≤ 2 or stress ≥ 4.
+ * Check in: saves a stress_logs row, then offers support if mood ≤ 2 or anxiety ≥ 4.
  * Train: saves the check-in row (if Core was asked) + readiness, shows the mode, starts the session.
  */
 export function CheckInSheet(props: Props) {
@@ -72,8 +72,8 @@ export function CheckInSheet(props: Props) {
   const [mood, setMood] = useState(0);
   const [energy, setEnergy] = useState(0);
   const [focus, setFocus] = useState(0);
+  const [mentalQuickness, setMentalQuickness] = useState(0);
   const [irritability, setIrritability] = useState(0);
-  const [stress, setStress] = useState(0);
   const [anxiety, setAnxiety] = useState(0);
   const [hunger, setHunger] = useState(0);
   const [schoolLoad, setSchoolLoad] = useState<0 | 1 | 2 | 3 | null>(null);
@@ -105,7 +105,7 @@ export function CheckInSheet(props: Props) {
   }
 
   const tiers = todays ? questionsNeeded({ now: tiersAt, mode, todaysCheckins: todays }) : null;
-  const coreDone = [mood, energy, focus, irritability, stress, anxiety, hunger].every((v) => v > 0);
+  const coreDone = [mood, energy, focus, mentalQuickness, irritability, anxiety, hunger].every((v) => v > 0);
   const dailyDone = !tiers?.schoolLoad || schoolLoad !== null;
   const trainingDone = soreness > 0 && motivation > 0 && pain !== null && (!pain || painSite !== null);
   const canSave = !!tiers && (!tiers.core || coreDone) && dailyDone && (!tiers.training || trainingDone);
@@ -122,8 +122,8 @@ export function CheckInSheet(props: Props) {
           mood: mood as Scale5,
           energy: energy as Scale5,
           focus: focus as Scale5,
+          mentalQuickness: mentalQuickness as Scale5,
           irritability: irritability as Scale5,
-          stress: stress as Scale5,
           anxiety: anxiety as Scale5,
           hunger: hunger as Scale5,
         },
@@ -143,7 +143,7 @@ export function CheckInSheet(props: Props) {
       if (props.mode === 'checkin') {
         const id = await saveCheckinRow();
         await flushDirty().catch(() => {});
-        if (id && shouldOfferSupport({ mood, stress })) setStep({ kind: 'support', stressLogId: id });
+        if (id && shouldOfferSupport({ mood, anxiety })) setStep({ kind: 'support', stressLogId: id });
         else onClose();
         return;
       }
@@ -295,13 +295,19 @@ export function CheckInSheet(props: Props) {
                   <ReadinessScale label="Energy" value={energy} onChange={setEnergy} lowLabel="Drained" highLabel="Charged" />
                   <ReadinessScale label="Focus" value={focus} onChange={setFocus} lowLabel="Scattered" highLabel="Locked in" />
                   <ReadinessScale
+                    label="Mental quickness"
+                    value={mentalQuickness}
+                    onChange={setMentalQuickness}
+                    lowLabel="Sluggish"
+                    highLabel="Quick, smooth"
+                  />
+                  <ReadinessScale
                     label="Irritability"
                     value={irritability}
                     onChange={setIrritability}
                     lowLabel="Not at all"
                     highLabel="Very"
                   />
-                  <ReadinessScale label="Stress" value={stress} onChange={setStress} lowLabel="Calm" highLabel="Very stressed" />
                   <ReadinessScale label="Anxiety" value={anxiety} onChange={setAnxiety} lowLabel="Calm" highLabel="Very anxious" />
                   <ReadinessScale label="Hunger" value={hunger} onChange={setHunger} lowLabel="Not hungry" highLabel="Very hungry" />
                 </section>

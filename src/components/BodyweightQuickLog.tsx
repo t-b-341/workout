@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useAllBodyweight, useBodyweightForDate } from '@/lib/hooks';
+import { bodyweightAverage7d } from '@/lib/stats';
 import { flushDirty, localUpsert } from '@/lib/sync';
 import { isoWeekStringFromIsoDate } from '@/lib/time';
 
@@ -35,6 +36,7 @@ export function BodyweightQuickLog({ date, subtitle }: Props) {
       subtitle={subtitle}
       initialLb={seed}
       todayRow={todayRow}
+      average={bodyweightAverage7d(allBw ?? [], date)}
     />
   );
 }
@@ -44,11 +46,13 @@ function BodyweightQuickLogForm({
   subtitle,
   initialLb,
   todayRow,
+  average,
 }: {
   date: string;
   subtitle?: string;
   initialLb: number;
   todayRow: ReturnType<typeof useBodyweightForDate>;
+  average: ReturnType<typeof bodyweightAverage7d>;
 }) {
   const [lb, setLb] = useState(initialLb);
 
@@ -88,6 +92,15 @@ function BodyweightQuickLogForm({
           {todayRow ? 'Update' : 'Save'}
         </button>
       </div>
+      {average && (
+        <div className="text-sm text-zinc-400">
+          7-day average <span className="font-mono text-zinc-100">{average.avg.toFixed(1)}</span> lb
+          <span className="text-xs text-zinc-500">
+            {' '}
+            · {average.count} weigh-in{average.count === 1 ? '' : 's'}
+          </span>
+        </div>
+      )}
       {todayRow && (
         <div className="text-xs text-zinc-500">Saved for {date}</div>
       )}

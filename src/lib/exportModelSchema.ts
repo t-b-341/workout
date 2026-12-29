@@ -5,6 +5,9 @@ import type { DirtyRow } from './db';
  * (independent of Dexie `SCHEMA_VERSION`).
  *
  * Changelog:
+ * - 36: `stress_logs[]` adds mentalQuickness, null when not logged. Its `rating` (stress) is null on check-ins that didn't
+ *   ask for stress, and so are `stress_daily_summaries[]` avgRating, minRating and maxRating on days with no rating.
+ *   Payload `schemaVersion` is 46.
  * - 35: `stress_logs[]` adds anxiety and hunger, null when not logged. High-anxiety days use the check-in's anxiety.
  *   Payload `schemaVersion` is 45.
  * - 34: `kids_day_logs[]` added, one row per answered day. `stress_daily_summaries[].kidsDay` uses the same answer.
@@ -21,7 +24,7 @@ import type { DirtyRow } from './db';
  * - 30: `stress_logs[]` (general check-in) adds mood, energy, focus, irritability, schoolLoad, sleepHours, tags; `readiness_logs[]`
  *   adds painSite. All are null when not logged. Payload `schemaVersion` is 40.
  */
-export const EXPORT_SCHEMA_VERSION = 35;
+export const EXPORT_SCHEMA_VERSION = 36;
 import {
   NUTRITION_DAY_TYPES,
   SESSION_LABEL_TYPES,
@@ -426,7 +429,7 @@ function recoveryScoreFields(): SchemaEntry {
       hydrationScore: 'number | null (null when the previous day has no hydration log)',
       nutritionScore: 'number | null (null when the previous day has no nutrition log)',
       readinessScore: 'number | null (null when that day has no readiness log)',
-      stressScore: 'number | omitted (included when that day has a stress check-in)',
+      stressScore: 'number | omitted (included when that day has a stress rating)',
       mindfulnessScore: 'number | omitted (included when that day has mindfulness)',
       compositeScore:
         'number | null (null when fewer than two of sleep, readiness, hydration, nutrition are logged)',
@@ -456,12 +459,13 @@ function stressFields(): SchemaEntry {
       id: 'string',
       date: 'YYYY-MM-DD',
       loggedAt: 'ISO timestamp',
-      rating: '1–5 (stress: 1 = calm, 5 = very stressed)',
+      rating: '1–5 | null (stress: 1 = calm, 5 = very stressed; null when not asked)',
       comment: 'string | undefined',
       kidsDay: 'boolean | undefined',
       mood: '1–5 | null (1 = low, 5 = great)',
       energy: '1–5 | null (1 = drained, 5 = charged)',
       focus: '1–5 | null (1 = scattered, 5 = locked in)',
+      mentalQuickness: '1–5 | null (1 = sluggish, 5 = quick and smooth)',
       irritability: '1–5 | null (1 = not at all, 5 = very)',
       anxiety: '1–5 | null (1 = calm, 5 = very anxious)',
       hunger: '1–5 | null (1 = not hungry, 5 = very hungry)',

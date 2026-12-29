@@ -5,7 +5,7 @@
 
 import { format, parseISO, subDays } from 'date-fns';
 import { sortTemplatesProgramOrder } from '@/lib/seed';
-import { averageStressRating } from '@/lib/recovery';
+import { averageStressRating, hasStressRating } from '@/lib/recovery';
 import { isoWeekOf, startOfWeekIso } from '@/lib/stats';
 import { addDaysIso, fmtDate } from '@/lib/time';
 import type { Lift, NutritionLog, Prescription, SessionTemplate, SleepLog, StressLog } from '@/lib/types';
@@ -97,7 +97,8 @@ export function stressLogsByDate(logs: StressLog[]): Map<string, StressLog[]> {
   return m;
 }
 
-function formatStressDayMarkdown(entries: StressLog[]): string {
+function formatStressDayMarkdown(logs: StressLog[]): string {
+  const entries = logs.filter(hasStressRating);
   if (entries.length === 0) return '—';
   const avg = averageStressRating(entries);
   const parts = entries.map((e) => {

@@ -703,8 +703,8 @@ export type StressLog = {
   date: string;
   /** ISO timestamp when logged. */
   loggedAt: string;
-  /** 1 = calm … 5 = very stressed */
-  rating: 1 | 2 | 3 | 4 | 5;
+  /** Stress: 1 = calm … 5 = very stressed. From Stress check; Check in stopped asking in task 025. */
+  rating?: 1 | 2 | 3 | 4 | 5;
   /** Optional note with this check-in. */
   comment?: string;
   /** Heavy parenting / kids-load day. Older rows only; new answers are per-day settings (`kidsDay.ts`). */
@@ -717,6 +717,8 @@ export type StressLog = {
   energy?: 1 | 2 | 3 | 4 | 5;
   /** 1 = scattered, 3 = okay, 5 = locked in. */
   focus?: 1 | 2 | 3 | 4 | 5;
+  /** 1 = sluggish, 3 = okay, 5 = quick and smooth. */
+  mentalQuickness?: 1 | 2 | 3 | 4 | 5;
   /** 1 = not at all, 3 = somewhat, 5 = very irritable. */
   irritability?: 1 | 2 | 3 | 4 | 5;
   /** 1 = calm, 3 = somewhat, 5 = very anxious. */

@@ -987,24 +987,29 @@ export type BodyweightPoint = {
   date: string;
   isoWeek: string;
   bodyweight: number;
-  /** 4-week trailing average (inclusive of this point). */
-  rolling4w: number;
+  /** Average of the weigh-ins on this day and the 6 calendar days before it. */
+  avg7d: number;
 };
+
+/** Average of the weigh-ins in the 7 calendar days ending on `date` (YYYY-MM-DD); null when there are none. */
+export function bodyweightAverage7d(
+  logs: BodyweightLog[],
+  date: string,
+): { avg: number; count: number } | null {
+  const start = format(subDays(parseISO(date), 6), 'yyyy-MM-dd');
+  const inWindow = logs.filter((x) => x.date >= start && x.date <= date);
+  if (inWindow.length === 0) return null;
+  return { avg: inWindow.reduce((s, x) => s + x.bodyweight, 0) / inWindow.length, count: inWindow.length };
+}
 
 export function bodyweightSeries(logs: BodyweightLog[]): BodyweightPoint[] {
   const sorted = [...logs].sort((a, b) => (a.date < b.date ? -1 : 1));
-  const out: BodyweightPoint[] = [];
-  for (let i = 0; i < sorted.length; i++) {
-    const window = sorted.slice(Math.max(0, i - 3), i + 1);
-    const avg = window.reduce((s, x) => s + x.bodyweight, 0) / window.length;
-    out.push({
-      date: sorted[i].date,
-      isoWeek: sorted[i].isoWeek,
-      bodyweight: sorted[i].bodyweight,
-      rolling4w: avg,
-    });
-  }
-  return out;
+  return sorted.map((row) => ({
+    date: row.date,
+    isoWeek: row.isoWeek,
+    bodyweight: row.bodyweight,
+    avg7d: bodyweightAverage7d(sorted, row.date)?.avg ?? row.bodyweight,
+  }));
 }
 
 export type BodyMeasurementPoint = {
@@ -1013,7 +1018,7 @@ export type BodyMeasurementPoint = {
   waist: number;
   abdomen: number;
   hips: number;
-  /** 4-entry trailing average of weeks (up to last 4 data points, same as bodyweight rolling). */
+  /** 4-entry trailing average of weeks (up to last 4 data points). */
   rollingWaist4w: number;
   rollingAbdomen4w: number;
   rollingHips4w: number;

@@ -13,7 +13,7 @@ import {
   trainButton,
 } from './helpers';
 
-const CORE = ['Mood', 'Energy', 'Focus', 'Irritability', 'Stress', 'Anxiety', 'Hunger'] as const;
+const CORE = ['Mood', 'Energy', 'Focus', 'Mental quickness', 'Irritability', 'Anxiety', 'Hunger'] as const;
 
 const sheet = (page: Page) => page.getByTestId('checkin-sheet');
 
@@ -73,9 +73,10 @@ test.describe('check in and train', () => {
     await expect(page.getByTestId('checkin-status')).toContainText('No check-in yet today');
     await openSheet(page, 'Check in');
     await expect(section(page, 'Training')).toHaveCount(0);
+    await expect(sheet(page).getByText('Stress', { exact: true })).toHaveCount(0);
     const save = sheet(page).getByRole('button', { name: 'Save', exact: true });
     await sheet(page).getByRole('button', { name: 'Light', exact: true }).click();
-    for (const label of CORE.filter((l) => l !== 'Hunger')) await rate(page, label, { Energy: 4, Anxiety: 2 }[label as string] ?? 3);
+    for (const label of CORE.filter((l) => l !== 'Hunger')) await rate(page, label, { Energy: 4, 'Mental quickness': 5, Anxiety: 2 }[label as string] ?? 3);
     await expect(save).toBeDisabled();
     await rate(page, 'Hunger', 5);
     await expectNoHorizontalOverflow(page);
@@ -84,7 +85,13 @@ test.describe('check in and train', () => {
     await expect(sheet(page)).toBeHidden();
     await expect(page.getByTestId('checkin-status')).toContainText('Last check-in 10:00am · mood 3 · energy 4');
     await expect.poll(async () => (await stored(page, 'stress_logs')).length).toBe(1);
-    expect((await stored(page, 'stress_logs'))[0]).toMatchObject({ mood: 3, energy: 4, rating: 3, anxiety: 2, hunger: 5, school_load: 1, sleep_hours: 7.5 });
+    const [row] = await stored(page, 'stress_logs');
+    expect(row).toMatchObject({ mood: 3, energy: 4, mental_quickness: 5, anxiety: 2, hunger: 5, school_load: 1, sleep_hours: 7.5 });
+    expect(row.rating ?? null).toBeNull();
+
+    // Stress is only logged on Daily Check-In, so the check-in doesn't show up there.
+    await page.goto('/recovery');
+    await expect(page.getByRole('button', { name: /^Stress check/ })).toContainText('Not logged');
     expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
   });
 
@@ -223,6 +230,39 @@ test.describe('check in and train', () => {
     expect(await countDexieRows(page, 'readiness_logs')).toBe(1);
     await page.getByRole('button', { name: 'Start workout' }).click();
     await expect(page.getByText('How recovered do you feel right now?')).toBeVisible();
+    expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
+  });
+
+  test('high anxiety offers support', async ({ page }) => {
+    await openSheet(page, 'Check in');
+    await answerCore(page, { Anxiety: 4 });
+    await sheet(page).getByRole('button', { name: 'None', exact: true }).click();
+    await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(sheet(page).getByRole('button', { name: 'Thought record' })).toBeVisible();
+  });
+
+  test('bodyweight shows a 7-day average on Daily Check-In and in History', async ({ page }) => {
+    const errors = collectPageErrors(page);
+    await page.addInitScript(() => {
+      if (localStorage.getItem('e2e:db:bodyweight_logs')) return;
+      const row = (date: string, bodyweight: number) => ({
+        user_id: '00000000-0000-4000-8000-000000000001', id: `bw-${date}`, date, iso_week: '2026-W45', bodyweight, updated_at: `${date}T12:00:00.000Z`,
+      });
+      localStorage.setItem('e2e:db:bodyweight_logs', JSON.stringify([row('2026-11-02', 300), row('2026-11-03', 200), row('2026-11-06', 201)]));
+    });
+    await page.goto('/recovery');
+    await page.getByRole('button', { name: /^Bodyweight/ }).click();
+    await expect(page.getByText('7-day average 200.5 lb · 2 weigh-ins')).toBeVisible();
+    await page.getByLabel('Bodyweight in lb').fill('205');
+    await page.getByLabel('Bodyweight in lb').locator('xpath=..').getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('7-day average 202.0 lb · 3 weigh-ins')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    await page.goto('/history');
+    await page.getByRole('tab', { name: 'BW' }).click();
+    await expect(page.getByText('Trend (raw + 7-day avg)')).toBeVisible();
+    await expect(page.getByText('7-day avg 202.0')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
     expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
   });
 

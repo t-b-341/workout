@@ -198,11 +198,19 @@ export function recoveryPlan(band: RecoveryBand | null): RecoveryPlan {
   };
 }
 
-/** Mean rating for the day; empty → null */
+export type RatedStressLog = StressLog & { rating: NonNullable<StressLog['rating']> };
+
+/** True when the row has a stress rating. Check-ins from task 025 on don't; Stress check rows do. */
+export function hasStressRating(row: StressLog): row is RatedStressLog {
+  return row.rating != null;
+}
+
+/** Mean stress rating for the day, from the rows that have one; none → null */
 export function averageStressRating(entries: StressLog[]): number | null {
-  if (entries.length === 0) return null;
-  const sum = entries.reduce((a, x) => a + x.rating, 0);
-  return sum / entries.length;
+  const rated = entries.filter(hasStressRating);
+  if (rated.length === 0) return null;
+  const sum = rated.reduce((a, x) => a + x.rating, 0);
+  return sum / rated.length;
 }
 
 /** Lower average stress rating (1–5) → higher score (0–100). */
@@ -284,7 +292,7 @@ export function buildRecoveryScore(input: {
   readiness?: ReadinessLog;
   /** Yesterday's readiness (nap lagged into today's sleep pillar). */
   yesterdayReadiness?: ReadinessLog;
-  /** All stress check-ins for this calendar day (any count). */
+  /** All check-ins for this calendar day (any count). Only those with a stress rating affect the score. */
   stress?: StressLog[];
   /** All mindfulness entries for this calendar day (any count). */
   mindfulness?: MindfulnessLog[];
@@ -295,8 +303,7 @@ export function buildRecoveryScore(input: {
   const h = hydrationScore(input.hydration);
   const n = nutritionScore(input.nutrition);
   const r = readinessScore(input.readiness);
-  const avgR =
-    input.stress && input.stress.length > 0 ? averageStressRating(input.stress) : null;
+  const avgR = averageStressRating(input.stress ?? []);
   const st = avgR != null ? stressScoreFromAverageRating(avgR) : undefined;
   const mindLogs = input.mindfulness ?? [];
   const mindMinTotal = mindfulnessMinutesFromLogs(mindLogs);
@@ -305,7 +312,7 @@ export function buildRecoveryScore(input: {
     mindLogs.length > 0 ? mindMinTotal : legacyMin != null ? Math.max(0, legacyMin) : undefined;
   const mind = effectiveMin != null ? mindfulnessScore(effectiveMin) : undefined;
 
-  const hasStress = (input.stress?.length ?? 0) > 0;
+  const hasStress = avgR != null;
   const hasMindfulness = mindLogs.length > 0 || input.readiness?.mindfulnessMinutes != null;
 
   const w = compositeWeightsForRecovery(hasStress, hasMindfulness);
@@ -412,7 +419,7 @@ export function buildRecoveryScoreSeries(input: {
   const hydrationByDate = groupByDate(input.hydrationLogs);
   const nutritionByDate = groupByDate(input.nutritionLogs);
   const readinessByDate = groupByDate(input.readinessLogs);
-  const stressByDate = groupByDate(input.stressLogs ?? []);
+  const stressByDate = groupByDate((input.stressLogs ?? []).filter(hasStressRating));
   const mindByDate = groupByDate(input.mindfulnessLogs ?? []);
 
   const dates = new Set<string>();

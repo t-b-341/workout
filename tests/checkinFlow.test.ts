@@ -21,6 +21,7 @@ const coreRow = (h: number, extra: Partial<CheckinLike> = {}): CheckinLike => ({
   mood: 3,
   energy: 3,
   focus: 3,
+  mentalQuickness: 3,
   irritability: 3,
   anxiety: 3,
   hunger: 3,
@@ -63,7 +64,7 @@ describe('questionsNeeded', () => {
 
   it('is a strict boundary: 1 ms inside 4 h is fresh, 1 ms outside is stale', () => {
     const at = (ms: number): CheckinLike[] => [
-      { loggedAt: new Date(NOW.getTime() - ms).toISOString(), mood: 3, energy: 3, focus: 3, irritability: 3, anxiety: 3, hunger: 3 },
+      { loggedAt: new Date(NOW.getTime() - ms).toISOString(), mood: 3, energy: 3, focus: 3, mentalQuickness: 3, irritability: 3, anxiety: 3, hunger: 3 },
     ];
     expect(questionsNeeded({ now: NOW, mode: 'train', todaysCheckins: at(CHECKIN_FRESH_MS - 1) }).core).toBe(false);
     expect(questionsNeeded({ now: NOW, mode: 'train', todaysCheckins: at(CHECKIN_FRESH_MS + 1) }).core).toBe(true);
@@ -79,7 +80,7 @@ describe('questionsNeeded', () => {
     expect(questionsNeeded({ now: NOW, mode: 'train', todaysCheckins: rows }).core).toBe(true);
   });
 
-  it.each(['mood', 'energy', 'focus', 'irritability', 'anxiety', 'hunger'] as const)(
+  it.each(['mood', 'energy', 'focus', 'mentalQuickness', 'irritability', 'anxiety', 'hunger'] as const)(
     'needs every Core answer: a row missing %s is not a fresh Core check-in',
     (key) => {
       const rows = [coreRow(1, { [key]: undefined })];
@@ -168,24 +169,24 @@ describe('local calendar day for sleep (America/Chicago)', () => {
 
 describe('shouldOfferSupport', () => {
   it('offers support at mood 2 and below', () => {
-    expect(shouldOfferSupport({ mood: 2, stress: 1 })).toBe(true);
-    expect(shouldOfferSupport({ mood: 1, stress: 1 })).toBe(true);
+    expect(shouldOfferSupport({ mood: 2, anxiety: 1 })).toBe(true);
+    expect(shouldOfferSupport({ mood: 1, anxiety: 1 })).toBe(true);
   });
 
-  it('offers support at stress 4 and above', () => {
-    expect(shouldOfferSupport({ mood: 5, stress: 4 })).toBe(true);
-    expect(shouldOfferSupport({ mood: 5, stress: 5 })).toBe(true);
+  it('offers support at anxiety 4 and above', () => {
+    expect(shouldOfferSupport({ mood: 5, anxiety: 4 })).toBe(true);
+    expect(shouldOfferSupport({ mood: 5, anxiety: 5 })).toBe(true);
   });
 
-  it('does not offer support just inside the edges (mood 3, stress 3)', () => {
-    expect(shouldOfferSupport({ mood: 3, stress: 3 })).toBe(false);
-    expect(shouldOfferSupport({ mood: 3, stress: 1 })).toBe(false);
-    expect(shouldOfferSupport({ mood: 5, stress: 3 })).toBe(false);
+  it('does not offer support just inside the edges (mood 3, anxiety 3)', () => {
+    expect(shouldOfferSupport({ mood: 3, anxiety: 3 })).toBe(false);
+    expect(shouldOfferSupport({ mood: 3, anxiety: 1 })).toBe(false);
+    expect(shouldOfferSupport({ mood: 5, anxiety: 3 })).toBe(false);
   });
 
   it('ignores missing answers', () => {
     expect(shouldOfferSupport({})).toBe(false);
-    expect(shouldOfferSupport({ stress: 4 })).toBe(true);
+    expect(shouldOfferSupport({ anxiety: 4 })).toBe(true);
     expect(shouldOfferSupport({ mood: 2 })).toBe(true);
   });
 });
@@ -236,12 +237,13 @@ describe('applyPainCap', () => {
 });
 
 describe('buildCheckinRow', () => {
-  const core = { mood: 2, energy: 3, focus: 4, irritability: 5, stress: 4, anxiety: 1, hunger: 2 } as const;
+  const core = { mood: 2, energy: 3, focus: 4, mentalQuickness: 2, irritability: 5, anxiety: 1, hunger: 2 } as const;
   const now = new Date('2026-12-20T14:10:00.000Z');
 
-  it('saves all Core answers, with stress as rating', () => {
+  it('saves all Core answers, without a stress rating', () => {
     const row = buildCheckinRow({ id: 'st-1', now, core });
-    expect(row).toMatchObject({ id: 'st-1', loggedAt: now.toISOString(), rating: 4, mood: 2, energy: 3, focus: 4, irritability: 5, anxiety: 1, hunger: 2 });
+    expect(row).toMatchObject({ id: 'st-1', loggedAt: now.toISOString(), mood: 2, energy: 3, focus: 4, mentalQuickness: 2, irritability: 5, anxiety: 1, hunger: 2 });
+    expect('rating' in row).toBe(false);
     expect(row.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 

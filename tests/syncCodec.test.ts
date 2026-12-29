@@ -59,10 +59,10 @@ describe('check-in fields round-trip (task 006)', () => {
       id: 'st-1',
       date: '2026-12-20',
       loggedAt: '2026-12-20T14:10:00.000Z',
-      rating: 2,
       mood: 3,
       energy: 2,
       focus: 4,
+      mentalQuickness: 5,
       irritability: 2,
       anxiety: 4,
       hunger: 1,
@@ -73,8 +73,9 @@ describe('check-in fields round-trip (task 006)', () => {
       workDay: true,
     };
     const remote = toRemote(local);
-    expect(remote).toMatchObject({ mood: 3, energy: 2, focus: 4, irritability: 2, anxiety: 4, hunger: 1, school_load: 0, sleep_hours: 6.5, tags: ['school', 'Sarah'] });
-    expect(fromRemote<StressLog>(remote)).toEqual(local);
+    expect(remote).toMatchObject({ mood: 3, energy: 2, focus: 4, mental_quickness: 5, irritability: 2, anxiety: 4, hunger: 1, school_load: 0, sleep_hours: 6.5, tags: ['school', 'Sarah'] });
+    // Postgres returns the missing stress rating as null; it must come back undefined.
+    expect(fromRemote<StressLog>({ ...remote, rating: null })).toEqual(local);
   });
 
   it('reads an old stress row (new columns null) with the new fields undefined', () => {
@@ -90,6 +91,7 @@ describe('check-in fields round-trip (task 006)', () => {
       mood: null,
       energy: null,
       focus: null,
+      mental_quickness: null,
       irritability: null,
       anxiety: null,
       hunger: null,
@@ -98,7 +100,7 @@ describe('check-in fields round-trip (task 006)', () => {
       tags: null,
     });
     expect(row).toEqual({ id: 'st-old', date: '2026-11-01', loggedAt: '2026-11-01T14:00:00.000Z', rating: 4, kidsDay: true });
-    for (const k of ['mood', 'energy', 'focus', 'irritability', 'anxiety', 'hunger', 'schoolLoad', 'sleepHours', 'tags'] as const) expect(k in row).toBe(false);
+    for (const k of ['mood', 'energy', 'focus', 'mentalQuickness', 'irritability', 'anxiety', 'hunger', 'schoolLoad', 'sleepHours', 'tags'] as const) expect(k in row).toBe(false);
   });
 
   it('round-trips painSite on readiness rows, and omits it when null', () => {
