@@ -23,7 +23,7 @@ export type QuestionsNeeded = {
   core: boolean;
   /** Any Daily question is needed (sleep or school load). */
   daily: boolean;
-  /** Sleep hours not yet logged today. */
+  /** Sleep hours not yet logged today, on a check-in or as sleep and wake times. */
   sleep: boolean;
   /** School load not yet logged today. */
   schoolLoad: boolean;
@@ -61,21 +61,24 @@ function hasCore(row: CheckinLike): boolean {
  * Daily (sleep, school load) is once per local calendar day of `now`, each tracked separately;
  * rows from other local days are ignored.
  * @param todaysCheckins recent check-in rows; extra rows from other days are safe to pass.
+ * @param timedSleepHours today's total from the Sleep last night card, when both times are in.
  */
 export function questionsNeeded({
   now,
   mode,
   todaysCheckins,
+  timedSleepHours,
 }: {
   now: Date;
   mode: CheckinFlowMode;
   todaysCheckins: readonly CheckinLike[];
+  timedSleepHours?: number;
 }): QuestionsNeeded {
   const nowMs = now.getTime();
   const freshCore = todaysCheckins.some(
     (row) => hasCore(row) && nowMs - loggedAtMs(row) < CHECKIN_FRESH_MS,
   );
-  const sleep = latestSleepToday(todaysCheckins, now) === undefined;
+  const sleep = timedSleepHours === undefined && latestSleepToday(todaysCheckins, now) === undefined;
   const schoolLoad = latestSchoolLoadToday(todaysCheckins, now) === undefined;
   return {
     core: mode === 'checkin' || !freshCore,

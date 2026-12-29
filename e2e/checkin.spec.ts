@@ -223,6 +223,74 @@ test.describe('check in and train', () => {
     expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
   });
 
+  test('sleep and wake times give the total that Check in and Train use', async ({ page }) => {
+    const errors = collectPageErrors(page);
+    const row = page.getByRole('button', { name: /^Sleep last night/ });
+    const preview = page.getByTestId('sleep-times-preview');
+    const save = page.getByRole('button', { name: 'Save', exact: true });
+    const times = async () => (await serverSettings(page))['workout:sleeptimes:v1:2026-11-09'];
+    const fill = async (name: string, hour: string, minute: string) => {
+      await page.getByRole('textbox', { name: `${name} hour` }).fill(hour);
+      await page.getByRole('textbox', { name: `${name} minute` }).fill(minute);
+    };
+
+    await openMore(page);
+    await expect(row).toContainText('Not logged');
+    await row.click();
+    await expect(save).toBeDisabled();
+
+    // One time can be saved alone; without both, the slider is still asked.
+    await fill('Wake', '6', '45');
+    await save.click();
+    await expect(row).toContainText('Woke 6:45 AM');
+    await openSheet(page, 'Check in');
+    await expect(section(page, 'Sleep')).toBeVisible();
+    await sheet(page).getByRole('button', { name: 'Close' }).click();
+
+    await fill('Sleep', '10', '30');
+    await expect(preview).toContainText('Choose Previous day or Same day');
+    await expect(save).toBeDisabled();
+    await page.getByRole('button', { name: 'Same day · AM' }).click();
+    await expect(preview).toContainText('earlier than wake time');
+    await expect(save).toBeDisabled();
+    await page.getByRole('button', { name: 'Previous day · PM' }).click();
+    await expect(preview).toHaveText('10:30 PM → 6:45 AM · 8h 15m');
+    await save.click();
+    await expect(row).toContainText('10:30 PM → 6:45 AM · 8h 15m');
+    await expect.poll(times).toMatchObject({ sleepMin: -90, wakeMin: 405 });
+    await expectNoHorizontalOverflow(page);
+
+    await page.reload();
+    await openMore(page);
+    await expect(page.getByRole('textbox', { name: 'Sleep hour' })).toHaveValue('10');
+    await expect(page.getByRole('button', { name: 'Previous day · PM' })).toHaveAttribute('aria-pressed', 'true');
+
+    await openSheet(page, 'Train');
+    await expect(section(page, 'Core')).toBeVisible();
+    await expect(section(page, 'Sleep')).toHaveCount(0);
+    await answerCore(page);
+    await section(page, 'School load').getByRole('button', { name: 'None', exact: true }).click();
+    await rate(page, 'Soreness', 1);
+    await rate(page, 'Want to train', 5);
+    await section(page, 'Training').getByRole('button', { name: 'No', exact: true }).click();
+    await sheet(page).getByRole('button', { name: 'See recommendation' }).click();
+    await sheet(page).getByRole('button', { name: 'Accept · Standard' }).click();
+    await expect(sheet(page)).toBeHidden();
+    expect((await dexieRows(page, 'stress_logs')).map((r) => r.sleepHours)).toEqual([8.25]);
+    expect((await dexieRows(page, 'readiness_logs')).map((r) => r.sleepHours)).toEqual([8.25]);
+
+    // To bed after midnight: Same day. Clear empties the day.
+    await fill('Sleep', '1', '00');
+    await page.getByRole('button', { name: 'Same day · AM' }).click();
+    await save.click();
+    await expect(row).toContainText('1:00 AM → 6:45 AM · 5h 45m');
+    await page.getByRole('button', { name: 'Clear', exact: true }).click();
+    await expect(row).toContainText('Not logged');
+    await expect(page.getByRole('textbox', { name: 'Sleep hour' })).toHaveValue('');
+    await expect.poll(times).toMatchObject({ sleepMin: null, wakeMin: null });
+    expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
+  });
+
   test('Train after a fresh check-in asks only the training questions', async ({ page }) => {
     await openSheet(page, 'Check in');
     await answerCore(page);
