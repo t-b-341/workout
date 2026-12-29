@@ -6,6 +6,7 @@ export const MARTIAL_ARTS: readonly { id: MartialArt; label: string }[] = [
   { id: 'bjj', label: 'BJJ' },
   { id: 'mma', label: 'MMA' },
   { id: 'muay_thai', label: 'Muay Thai' },
+  { id: 'boxing', label: 'Boxing' },
 ];
 
 export const DEFAULT_CLASS_MIN = 60;

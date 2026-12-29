@@ -510,7 +510,7 @@ function martialArtsFields(): SchemaEntry {
     fields: {
       id: 'string',
       date: 'YYYY-MM-DD',
-      discipline: '"wrestling" | "judo" | "bjj" | "mma" | "muay_thai"',
+      discipline: '"wrestling" | "judo" | "bjj" | "mma" | "muay_thai" | "boxing"',
       durationMin: 'number (not counted as cardio)',
       notes: 'string | undefined',
       loggedAt: 'ISO timestamp of the entry, not of the class',
