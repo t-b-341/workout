@@ -8,6 +8,7 @@ import { MartialArtsSection } from './MartialArtsSection';
 import { MindfulnessWeeklyBanner } from './MindfulnessWeeklyBanner';
 import { DecimalStepper, LooseIntField } from './WeightStepper';
 import { PageShell } from './PageShell';
+import { StepsCard } from './StepsCard';
 import { useThisWeekCardio } from '@/lib/hooks';
 import { localDelete, localUpsert } from '@/lib/sync';
 import { resolveCardioTimestamps } from '@/lib/cardioTime';
@@ -32,12 +33,8 @@ function isoForLocalDateTime(dateIso: string, hm: string): string {
   return new Date(`${dateIso}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00`).toISOString();
 }
 
-const SHIFT_HOUR_OPTIONS = [6, 8.5, 10.5] as const;
-
-/** Estimated active minutes from on-feet shift length (~20 min per clock hour). */
-function activeMinutesFromShiftHours(shiftHours: number): number {
-  return Math.round(shiftHours * 20);
-}
+/** On-feet shifts can't be logged any more (task 029), but older ones still show and count. */
+type LoggedCardioType = Exclude<CardioType, 'occupational'>;
 
 function cardioEntryTitle(c: CardioLog): string {
   if (c.type === 'occupational') {
@@ -56,7 +53,7 @@ function cardioDeleteLabel(c: CardioLog): string {
 
 export function CardioView() {
   const wk = useThisWeekCardio();
-  const [type, setType] = useState<CardioType>('liss');
+  const [type, setType] = useState<LoggedCardioType>('liss');
   const [duration, setDuration] = useState(30);
   const [speed, setSpeed] = useState(2.0);
   const [grade, setGrade] = useState(3.0);
@@ -65,24 +62,10 @@ export function CardioView() {
   const [peakHr, setPeakHr] = useState<number | ''>('');
   const [notes, setNotes] = useState('');
   const [editing, setEditing] = useState<CardioLog | null>(null);
-  const [selectedShiftHours, setSelectedShiftHours] = useState<number>(8.5);
 
   async function add() {
     const id = `cardio-${Date.now()}`;
     const date = todayIso();
-    if (type === 'occupational') {
-      const row: CardioLog = {
-        id,
-        date,
-        type: 'occupational',
-        durationMin: duration,
-        shiftHours: selectedShiftHours,
-        notes: notes || undefined,
-      };
-      await localUpsert('cardio_logs', row);
-      setNotes('');
-      return;
-    }
     const endedAt = type === 'liss' ? isoForLocalDateTime(date, lissTimeHm) : new Date().toISOString();
     const { startedAt, endedAt: endIso } = resolveCardioTimestamps(endedAt, duration, undefined);
     const row: CardioLog = {
@@ -100,15 +83,11 @@ export function CardioView() {
     setNotes('');
   }
 
-  function selectShiftHours(hours: number) {
-    setSelectedShiftHours(hours);
-    setDuration(activeMinutesFromShiftHours(hours));
-  }
-
   return (
     <PageShell className="p-4 space-y-4">
       <CardioBanner />
       <MindfulnessWeeklyBanner />
+      <StepsCard />
 
       <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 space-y-3">
         <p className="text-xs text-zinc-500">
@@ -124,40 +103,9 @@ export function CardioView() {
             onClick={() => setType('intervals')}
             className={`flex-1 h-11 rounded-xl ${type === 'intervals' ? 'bg-amber-500 text-zinc-950 font-medium' : 'bg-zinc-800'}`}
           >Intervals</button>
-          <button
-            type="button"
-            onClick={() => {
-              setType('occupational');
-              setDuration(activeMinutesFromShiftHours(selectedShiftHours));
-            }}
-            className={`flex-1 h-11 rounded-xl text-sm ${type === 'occupational' ? 'bg-amber-500 text-zinc-950 font-medium' : 'bg-zinc-800'}`}
-          >
-            On feet
-          </button>
         </div>
 
         <div className="space-y-3">
-          {type === 'occupational' && (
-            <div>
-              <div className="text-xs text-zinc-500 mb-2">Shift duration</div>
-              <div className="flex gap-2">
-                {SHIFT_HOUR_OPTIONS.map((h) => (
-                  <button
-                    key={h}
-                    type="button"
-                    onClick={() => selectShiftHours(h)}
-                    className={`flex-1 h-10 rounded-xl text-sm ${
-                      selectedShiftHours === h
-                        ? 'bg-amber-500/20 border border-amber-500/50 text-amber-100 font-medium'
-                        : 'bg-zinc-950 border border-zinc-800 text-zinc-400'
-                    }`}
-                  >
-                    {h}h
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
           <label className="flex flex-col gap-1">
             <span className="text-xs text-zinc-500">Duration (min)</span>
             <LooseIntField
@@ -244,7 +192,7 @@ export function CardioView() {
         />
         <button onClick={add} className="w-full h-12 rounded-xl bg-emerald-600 font-medium">
           Log{' '}
-          {type === 'liss' ? 'LISS' : type === 'intervals' ? 'Intervals' : 'on feet'}
+          {type === 'liss' ? 'LISS' : 'Intervals'}
         </button>
       </div>
 

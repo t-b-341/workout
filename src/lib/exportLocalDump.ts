@@ -4,6 +4,7 @@ import { getDb } from './db';
 import type { SupplementLogExport } from './supplements';
 import { buildKidsDayLogsExport } from './kidsDay';
 import { buildSleepTimeLogsExport } from './sleepTimes';
+import { buildStepsLogs, type StepsLog } from './steps';
 import { buildWorkdayLogsExport } from './workday';
 import { SETTING_KEYS, WORKDAY_SETTING_PREFIX } from './settingsCarry';
 import {
@@ -83,7 +84,7 @@ import { todayIso } from './time';
  * Export payload schema — bump when top-level export shape changes.
  * 39: `recovery_scores[]` — missing pillar and composite scores are null, not a placeholder 60.
  */
-const FULL_LOCAL_EXPORT_SCHEMA_VERSION = 48;
+const FULL_LOCAL_EXPORT_SCHEMA_VERSION = 49;
 
 const MEANINGFUL_META_PREFIXES = [
   'workout:supplements:v1:',
@@ -421,6 +422,8 @@ export type FullLocalExport = {
   workday_logs: ReturnType<typeof buildWorkdayLogsExport>;
   /** Kids day answers, one per day (`workout:kidsday:v1:*` settings, or older check-in rows). */
   kids_day_logs: ReturnType<typeof buildKidsDayLogsExport>;
+  /** Daily step totals (`workout:steps:v1:*` settings). */
+  steps_logs: StepsLog[];
   /** Sleep and wake times, one per wake-up day (`workout:sleeptimes:v1:*` settings). */
   sleep_time_logs: ReturnType<typeof buildSleepTimeLogsExport>;
   /** Supplement checklist rows from synced `supplement_logs` Dexie table. */
@@ -805,6 +808,7 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
 
   const workday_logs = buildWorkdayLogsExport(settings);
   const kids_day_logs = buildKidsDayLogsExport(settings, stress_logs);
+  const steps_logs = buildStepsLogs(settings);
   const sleep_time_logs = buildSleepTimeLogsExport(settings);
   const kidsDates = new Set(kids_day_logs.filter((k) => k.kidsDay).map((k) => k.date));
   // Settings moved to their own table in Dexie v42; the export keeps showing them under `meta`.
@@ -1078,6 +1082,7 @@ export async function buildFullLocalExport(opts?: FullLocalExportOptions): Promi
     workday_logs,
     kids_day_logs,
     sleep_time_logs,
+    steps_logs,
     supplement_logs,
     caffeine_logs,
     bonk_checkins,
