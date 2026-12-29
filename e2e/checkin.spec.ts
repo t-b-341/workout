@@ -131,6 +131,30 @@ test.describe('check in and train', () => {
       .poll(async () => (await dexieRows(page, 'oral_health_logs')).map((r) => [r.date, r.floss, r.brush]))
       .toEqual([['2026-11-08', true, false]]);
 
+    // None replaces the ticks and counts as an answer; tapping it again, or unticking the last item, clears the day.
+    const none = page.getByRole('button', { name: 'None', exact: true });
+    const floss = page.getByRole('button', { name: /Floss Before/ }); // a ticked item's name starts with ✓
+    const rows = async () => (await stored(page, 'oral_health_logs')).map((r) => [r.date, r.floss, r.all_done]);
+    await none.click();
+    await expect(row).toContainText('None');
+    await expect(none).toHaveAttribute('aria-pressed', 'true');
+    await expect(floss).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(rows).toEqual([['2026-11-08', false, false]]);
+    await page.reload();
+    await openMore(page);
+    await expect(row).toContainText('None');
+    await expect(none).toHaveAttribute('aria-pressed', 'true');
+    await none.click();
+    await expect(row).toContainText('Not logged');
+    await expect.poll(rows).toEqual([]);
+    await none.click();
+    await floss.click();
+    await expect(row).toContainText('1 of 4');
+    await expect(none).toHaveAttribute('aria-pressed', 'false');
+    await floss.click();
+    await expect(row).toContainText('Not logged');
+    await expectNoHorizontalOverflow(page);
+
     await page.goto('/recovery');
     await expect(page.getByRole('button', { name: /^Day's notes/ })).toBeVisible();
     await expect(row).toHaveCount(0);

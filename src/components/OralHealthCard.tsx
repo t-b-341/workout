@@ -1,7 +1,7 @@
 'use client';
 
 import { useOralHealthForDate } from '@/lib/hooks';
-import { flushDirty, localUpsert } from '@/lib/sync';
+import { flushDirty, localDelete, localUpsert } from '@/lib/sync';
 import { addDaysIso, fmtDate, todayIso } from '@/lib/time';
 import type { OralHealthLog } from '@/lib/types';
 import { CollapsibleCard } from './CollapsibleCard';
@@ -9,7 +9,7 @@ import { CollapsibleCard } from './CollapsibleCard';
 function oralRowSummary(row: OralHealthLog | undefined): string {
   if (!row) return 'Not logged';
   const n = [row.tongueScrape, row.brush, row.floss, row.mouthwash].filter(Boolean).length;
-  if (n === 0) return 'Not logged';
+  if (n === 0) return 'None';
   if (n === 4) return 'All done';
   return `${n} of 4`;
 }
@@ -57,13 +57,31 @@ function OralHealthCard({ date }: { date: string }) {
     mouthwash: existing?.mouthwash ?? false,
   };
 
+  // A saved row with nothing ticked is the "None" answer.
+  const noneDone = existing != null && !Object.values(state).some(Boolean);
   const allDone = state.tongueScrape && state.brush
     && state.floss && state.mouthwash;
+
+  /** Back to "Not logged", so undoing a tap isn't saved as "None". */
+  async function clear() {
+    await localDelete('oral_health_logs', `oral-${date}`);
+    await flushDirty().catch(() => {});
+  }
 
   async function toggle(
     key: keyof typeof state,
   ) {
     const next = { ...state, [key]: !state[key] };
+    if (Object.values(next).some(Boolean)) await save(next);
+    else await clear();
+  }
+
+  async function toggleNone() {
+    if (noneDone) await clear();
+    else await save({ tongueScrape: false, brush: false, floss: false, mouthwash: false });
+  }
+
+  async function save(next: typeof state) {
     const allD = next.tongueScrape && next.brush
       && next.floss && next.mouthwash;
     await localUpsert('oral_health_logs', {
@@ -130,6 +148,16 @@ function OralHealthCard({ date }: { date: string }) {
             </div>
           </button>
         ))}
+        <button
+          type="button"
+          aria-pressed={noneDone}
+          onClick={() => void toggleNone()}
+          className={`w-full rounded-xl px-3 py-2.5 border transition-colors text-left text-xs font-medium ${
+            noneDone ? 'border-amber-500 bg-amber-600 text-zinc-950' : 'border-zinc-800 bg-zinc-900/50 text-zinc-300'
+          }`}
+        >
+          None
+        </button>
       </div>
     </div>
   );
