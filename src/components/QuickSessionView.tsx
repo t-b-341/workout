@@ -52,6 +52,7 @@ import type {
 } from '@/lib/types';
 import { ExercisePickerSheet } from './ExercisePickerSheet';
 import { LiftCard } from './LiftCard';
+import { MartialArtsLogger } from './MartialArtsLogger';
 import { PageShell } from './PageShell';
 import { WorkoutQueueCard } from './WorkoutQueueCard';
 import { WorkoutStopwatchBar } from './WorkoutSessionTimer';
@@ -82,7 +83,7 @@ type Props = {
   onBack: () => void;
 };
 
-type Step = 'tier' | 'preset' | 'customize';
+type Step = 'tier' | 'preset' | 'customize' | 'martial_arts';
 
 function shiftSlotsDown<T>(
   prev: Record<number, T>,
@@ -157,8 +158,9 @@ export function QuickSessionView({ onBack }: Props) {
   const [selectedTier, setSelectedTier] = useState<QuickSessionTier | null>(null);
   const disabledTiers = useDisabledQuickTiers();
   const enabledTiers = QUICK_TIERS.filter((t) => !disabledTiers?.includes(t));
-  // With one length left there is nothing to pick, so open straight to its presets.
-  const onlyTier = enabledTiers.length === 1 ? enabledTiers[0] : null;
+  const showMartialArts = !disabledTiers?.includes('martial_arts');
+  // With one option left there is nothing to pick, so open straight to its presets.
+  const onlyTier = enabledTiers.length === 1 && !showMartialArts ? enabledTiers[0] : null;
   const savedLoadouts = useQuickLoadouts(onlyTier ?? selectedTier ?? undefined);
 
   const [liftIds, setLiftIds] = useState<string[]>([]);
@@ -503,6 +505,8 @@ export function QuickSessionView({ onBack }: Props) {
     <WorkoutQueueCard queue={queue ?? []} liftById={liftById} onStart={startQueued} onEdit={editQueued} />
   );
 
+  if (step === 'martial_arts') return <MartialArtsLogger onBack={() => setStep('tier')} onDone={onBack} />;
+
   // ----- Screen 1: tier picker -----
   if (step === 'tier' && !onlyTier) {
     const tiles: { tier: QuickSessionTier; title: string; desc: string }[] = [
@@ -536,6 +540,16 @@ export function QuickSessionView({ onBack }: Props) {
               <div className="text-sm text-zinc-500 mt-1">{t.desc}</div>
             </button>
           ))}
+          {showMartialArts && (
+            <button
+              type="button"
+              onClick={() => setStep('martial_arts')}
+              className="w-full text-left rounded-2xl border border-zinc-800 bg-zinc-900 p-5 hover:border-amber-500/60 transition-colors"
+            >
+              <div className="text-lg font-semibold text-zinc-100">Martial arts</div>
+              <div className="text-sm text-zinc-500 mt-1">Log the classes you did</div>
+            </button>
+          )}
         </div>
       </PageShell>
     );

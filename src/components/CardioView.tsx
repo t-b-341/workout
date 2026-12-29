@@ -4,6 +4,7 @@ import { format } from 'date-fns';
 import { useState } from 'react';
 import { CardioBanner } from './CardioBanner';
 import { CardioLogEditSheet } from './CardioLogEditSheet';
+import { MartialArtsSection } from './MartialArtsSection';
 import { MindfulnessWeeklyBanner } from './MindfulnessWeeklyBanner';
 import { DecimalStepper, LooseIntField } from './WeightStepper';
 import { PageShell } from './PageShell';
@@ -293,6 +294,8 @@ export function CardioView() {
           </div>
         ))}
       </div>
+
+      <MartialArtsSection />
 
       {editing && (
         <CardioLogEditSheet log={editing} onClose={() => setEditing(null)} />

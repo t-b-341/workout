@@ -75,7 +75,8 @@ test.describe('quick session', () => {
     await page.goto('/settings');
     await page.getByRole('button', { name: 'Hide Top Set' }).click();
     await page.getByRole('button', { name: 'Hide Full' }).click();
-    await expect(page.getByRole('button', { name: 'Show Full' })).toBeVisible();
+    await page.getByRole('button', { name: 'Hide Martial arts' }).click();
+    await expect(page.getByRole('button', { name: 'Show Martial arts' })).toBeVisible();
 
     await openQuickSession(page);
     await expect(page.getByRole('heading', { name: 'Quick/Custom' })).toBeVisible();
@@ -89,6 +90,64 @@ test.describe('quick session', () => {
     await openQuickSession(page);
     await expect(page.getByRole('button', { name: /^Full/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Top Set/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Martial arts/ })).toHaveCount(0);
+  });
+
+  test('martial arts: classes log on their own, without counting as cardio or a workout', async ({ page }) => {
+    const errors = collectPageErrors(page);
+    const saved = async () => {
+      const raw = await page.evaluate(() => localStorage.getItem('e2e:db:martial_arts_logs') ?? '[]');
+      return (JSON.parse(raw) as Record<string, unknown>[]).map((r) => [r.date, r.discipline, r.duration_min]).sort();
+    };
+    await openQuickSession(page);
+    await page.getByRole('button', { name: /^Martial arts/ }).click();
+    await expect(page.getByRole('button', { name: 'Log class' })).toBeDisabled();
+    for (const name of ['Wrestling', 'Judo', 'BJJ', 'MMA', 'Muay Thai']) {
+      await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+    }
+    await page.getByRole('button', { name: 'Judo', exact: true }).click();
+    await page.getByRole('button', { name: 'Judo', exact: true }).click();
+    await page.getByRole('button', { name: 'Wrestling', exact: true }).click();
+    await page.getByRole('button', { name: 'BJJ', exact: true }).click();
+    await page.getByRole('textbox', { name: 'BJJ minutes' }).fill('90');
+    await page.getByRole('textbox', { name: 'BJJ notes' }).fill('guard passing');
+    await expectNoHorizontalOverflow(page);
+    await page.getByRole('button', { name: 'Log 2 classes' }).click();
+    await expect(page.getByRole('heading', { name: 'Logged' })).toBeVisible();
+    await expect.poll(saved).toEqual([['2026-11-09', 'bjj', 90], ['2026-11-09', 'wrestling', 60]]);
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Check in', exact: true })).toBeVisible();
+
+    // An earlier week's class, logged late.
+    await openQuickSession(page);
+    await page.getByRole('button', { name: /^Martial arts/ }).click();
+    await page.getByRole('button', { name: 'Muay Thai', exact: true }).click();
+    await page.getByLabel('Date').fill('2026-11-10');
+    await expect(page.getByRole('button', { name: 'Log class' })).toBeDisabled();
+    await page.getByLabel('Date').fill('2026-11-06');
+    await page.getByRole('button', { name: 'Log class' }).click();
+    await expect(page.getByRole('heading', { name: 'Logged' })).toBeVisible();
+    expect(await countDexieRows(page, 'cardio_logs')).toBe(0);
+
+    await page.goto('/cardio');
+    const section = page.getByRole('region', { name: 'Martial arts' });
+    await expect(section).toContainText('2 classes · 150 min');
+    await expect(section).toContainText('guard passing');
+    await expect(page.getByText('No cardio logged yet this week.')).toBeVisible();
+    await expect(section.getByText(/^Muay Thai/)).toHaveCount(0);
+    await section.getByRole('button', { name: 'Earlier classes (1)' }).click();
+    await expect(section.getByText(/^Muay Thai/)).toBeVisible();
+
+    await section.getByRole('button', { name: 'Edit' }).first().click();
+    const sheet = page.getByRole('dialog', { name: 'Edit class' });
+    await sheet.getByLabel('Class').selectOption('mma');
+    await sheet.getByLabel('Duration (min)').fill('45');
+    await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await expect(section.getByText('MMA · 45 min')).toBeVisible();
+    await section.getByRole('button', { name: 'Delete' }).first().click();
+    await expect(section).toContainText('1 class ·');
+    expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
   });
 
   async function logUprightRow(page: Page) {

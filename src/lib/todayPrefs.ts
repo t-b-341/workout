@@ -58,15 +58,18 @@ export function useDisabledMeasureFields(): string[] {
 /** Quick Session lengths that can be hidden. Quick/Custom (`coffee`) always shows. */
 export const OPTIONAL_QUICK_TIERS = ['top_set', 'full'] as const satisfies readonly QuickSessionTier[];
 
-async function getDisabledQuickTiers(): Promise<QuickSessionTier[]> {
-  return groupIds(await loadSettingGroup(SETTING_KEYS.disabledQuickTiers)) as QuickSessionTier[];
+/** Quick Session options stored in the hidden list. Martial arts logs classes, so it isn't a workout length. */
+export type QuickSessionOption = QuickSessionTier | 'martial_arts';
+
+async function getDisabledQuickTiers(): Promise<QuickSessionOption[]> {
+  return groupIds(await loadSettingGroup(SETTING_KEYS.disabledQuickTiers)) as QuickSessionOption[];
 }
 
-export async function toggleQuickTierDisabled(tier: QuickSessionTier): Promise<void> {
+export async function toggleQuickTierDisabled(tier: QuickSessionOption): Promise<void> {
   await toggleSettingId(SETTING_KEYS.disabledQuickTiers, tier);
 }
 
 /** Undefined while loading, so the length picker doesn't flash before the setting is known. */
-export function useDisabledQuickTiers(): QuickSessionTier[] | undefined {
+export function useDisabledQuickTiers(): QuickSessionOption[] | undefined {
   return useLiveQuery(getDisabledQuickTiers, []);
 }

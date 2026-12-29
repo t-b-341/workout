@@ -43,6 +43,7 @@ Append new rows; don't edit old ones.
 | 2026-12-28 | Oral health "None" is a row with nothing ticked; unticking the last item deletes the row | None is a real answer, and undoing a tap shouldn't record it. No migration needed (task 026) |
 | 2026-12-29 | Sleep and wake times on Today give the hours for Check in and Train; the slider is asked only without them | Tristian picked it: one answer instead of two that could disagree (task 027) |
 | 2026-12-29 | Sleep and wake times are one synced setting per wake-up day | Same as Kids day and Work day, so no migration (task 027) |
+| 2026-12-29 | Martial arts classes have their own table and weekly total, and never count as cardio or a workout | Tristian asked for them not to count towards cardio; a separate table keeps every cardio total right without exceptions (task 028) |
 
 ## Automation readiness
 

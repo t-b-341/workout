@@ -756,6 +756,21 @@ export type BonkCheckin = {
   note?: string;
 };
 
+export type MartialArt = 'wrestling' | 'judo' | 'bjj' | 'mma' | 'muay_thai';
+
+/** One martial arts class (task 028). Kept apart from cardio and lifting, so neither counts it. */
+export type MartialArtsLog = {
+  id: string;
+  userId?: string;
+  /** ISO date YYYY-MM-DD. */
+  date: string;
+  discipline: MartialArt;
+  durationMin: number;
+  notes?: string;
+  /** ISO timestamp of the entry, not of the class. */
+  loggedAt: string;
+};
+
 /** One tapped drink (task 018). */
 export type BonkDrink = {
   id: string;

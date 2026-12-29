@@ -31,6 +31,7 @@ describe('buildExportSchemaDocumentation', () => {
     expect(doc.day_notes?.fields.text).toContain('string');
     expect(doc.bonk_checkins?.fields.drank).toContain('unknown');
     expect(doc.bonk_drinks?.fields.loggedAt).toContain('one drink');
+    expect(doc.martial_arts_logs?.fields.discipline).toContain('muay_thai');
     expect(doc.recovery_scores?.fields.sleepScore).toContain('null');
     expect(doc.recovery_scores?.fields.compositeScore).toContain('null');
     expect(doc.recovery_scores?.fields.band).toContain('null');
@@ -39,7 +40,7 @@ describe('buildExportSchemaDocumentation', () => {
 
 describe('EXPORT_SCHEMA_VERSION', () => {
   it('matches the current full local export payload schema', () => {
-    expect(EXPORT_SCHEMA_VERSION).toBe(37);
+    expect(EXPORT_SCHEMA_VERSION).toBe(38);
   });
 });
 
