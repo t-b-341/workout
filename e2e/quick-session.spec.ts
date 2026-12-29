@@ -102,7 +102,7 @@ test.describe('quick session', () => {
     await openQuickSession(page);
     await page.getByRole('button', { name: /^Martial arts/ }).click();
     await expect(page.getByRole('button', { name: 'Log class' })).toBeDisabled();
-    for (const name of ['Wrestling', 'Judo', 'BJJ', 'MMA', 'Muay Thai', 'Boxing']) {
+    for (const name of ['Wrestling', 'Judo', 'BJJ', 'MMA', 'Muay Thai', 'Boxing', 'Striking']) {
       await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
     }
     await page.getByRole('button', { name: 'Judo', exact: true }).click();
@@ -121,9 +121,12 @@ test.describe('quick session', () => {
     await openQuickSession(page);
     await page.getByRole('button', { name: /^Martial arts/ }).click();
     await page.getByRole('button', { name: 'Boxing', exact: true }).click();
-    await page.getByRole('button', { name: 'Log class' }).click();
+    await page.getByRole('button', { name: 'Striking', exact: true }).click();
+    await page.getByRole('button', { name: 'Log 2 classes' }).click();
     await expect(page.getByText('Boxing · 60 min')).toBeVisible();
+    await expect(page.getByText('Striking · 60 min')).toBeVisible();
     await expect.poll(saved).toContainEqual(['2026-11-09', 'boxing', 60]);
+    await expect.poll(saved).toContainEqual(['2026-11-09', 'striking', 60]);
 
     // An earlier week's class, logged late.
     await openQuickSession(page);
@@ -138,7 +141,7 @@ test.describe('quick session', () => {
 
     await page.goto('/cardio');
     const section = page.getByRole('region', { name: 'Martial arts' });
-    await expect(section).toContainText('3 classes · 210 min');
+    await expect(section).toContainText('4 classes · 270 min');
     await expect(section).toContainText('guard passing');
     await expect(page.getByText('No cardio logged yet this week.')).toBeVisible();
     await expect(section.getByText(/^Muay Thai/)).toHaveCount(0);
@@ -153,7 +156,7 @@ test.describe('quick session', () => {
     await expect(sheet).toBeHidden();
     await expect(section.getByText('MMA · 45 min')).toBeVisible();
     await section.getByRole('button', { name: 'Delete' }).first().click();
-    await expect(section).toContainText('2 classes ·');
+    await expect(section).toContainText('3 classes ·');
     expect(errors.pageErrors, errors.pageErrors.join('\n')).toEqual([]);
   });
 
