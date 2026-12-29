@@ -38,4 +38,4 @@ Ready for review
 
 ## Lessons
 
-- Playwright's Safari stalls at random on Tristian's PC, on master too. Mobile Chrome passes locally with `--workers=2`; use CI for Safari.
+- Playwright's browsers stall at random on Tristian's PC, on master too. PR #34 traced it to the WSL desktop variables: unset them before running e2e locally. CI is unaffected.
