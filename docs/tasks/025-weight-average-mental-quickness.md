@@ -19,7 +19,7 @@ Tristian asked for a 7-day average on the weight tracker, a mental quickness rat
 
 ## Done when
 
-- [ ] `npm run check` passes
+- [x] `npm run check` passes
 - [ ] `npm run test:e2e` passes
 - [ ] The migration is applied in production before merging
 
@@ -29,7 +29,7 @@ src/lib/{checkinFlow,types,recovery,stats,exportLocalDump,exportModelSchema,expo
 
 ## Status
 
-In progress
+Ready for review
 
 ## Review notes
 
@@ -37,3 +37,5 @@ In progress
 - A check-in without a stress rating isn't listed under Stress check, so it can't be removed from there.
 
 ## Lessons
+
+- Playwright's Safari stalls at random on Tristian's PC, on master too. Mobile Chrome passes locally with `--workers=2`; use CI for Safari.
