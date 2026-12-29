@@ -32,7 +32,7 @@ describe('buildExportSchemaDocumentation', () => {
     expect(doc.day_notes?.fields.text).toContain('string');
     expect(doc.bonk_checkins?.fields.drank).toContain('unknown');
     expect(doc.bonk_drinks?.fields.loggedAt).toContain('one drink');
-    expect(doc.martial_arts_logs?.fields.discipline).toContain('boxing');
+    expect(doc.martial_arts_logs?.fields.discipline).toContain('striking');
     expect(doc.recovery_scores?.fields.sleepScore).toContain('null');
     expect(doc.recovery_scores?.fields.compositeScore).toContain('null');
     expect(doc.recovery_scores?.fields.band).toContain('null');

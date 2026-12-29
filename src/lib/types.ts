@@ -756,7 +756,7 @@ export type BonkCheckin = {
   note?: string;
 };
 
-export type MartialArt = 'wrestling' | 'judo' | 'bjj' | 'mma' | 'muay_thai' | 'boxing';
+export type MartialArt = 'wrestling' | 'judo' | 'bjj' | 'mma' | 'muay_thai' | 'boxing' | 'striking';
 
 /** One martial arts class (task 028). Kept apart from cardio and lifting, so neither counts it. */
 export type MartialArtsLog = {
