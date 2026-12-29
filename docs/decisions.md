@@ -40,6 +40,7 @@ Append new rows; don't edit old ones.
 | 2026-12-28 | Check in asks mental quickness and no longer asks stress; `stress_logs.rating` can be empty | Tristian finds stress redundant there. Stress check on Daily Check-In stays the one source for stress; a stand-in value would be made-up data (task 025) |
 | 2026-12-28 | Check in offers support at anxiety 4 or higher instead of stress | It keeps the offer working without the stress question (task 025) |
 | 2026-12-28 | The weight average covers 7 calendar days, not the last 4 weigh-ins | Tristian asked for a 7-day average (task 025) |
+| 2026-12-28 | Oral health "None" is a row with nothing ticked; unticking the last item deletes the row | None is a real answer, and undoing a tap shouldn't record it. No migration needed (task 026) |
 
 ## Automation readiness
 
