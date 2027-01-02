@@ -109,6 +109,7 @@ test.describe('quick session', () => {
     await page.getByRole('button', { name: 'Judo', exact: true }).click();
     await page.getByRole('button', { name: 'Wrestling', exact: true }).click();
     await page.getByRole('button', { name: 'BJJ', exact: true }).click();
+    await page.getByRole('button', { name: 'No-Gi', exact: true }).click();
     await page.getByRole('textbox', { name: 'BJJ minutes' }).fill('90');
     await page.getByRole('textbox', { name: 'BJJ notes' }).fill('guard passing');
     await expectNoHorizontalOverflow(page);

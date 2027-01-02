@@ -5,6 +5,8 @@ import type { DirtyRow } from './db';
  * (independent of Dexie `SCHEMA_VERSION`).
  *
  * Changelog:
+ * - 40: `martial_arts_logs[]` adds giStyle (BJJ) and workedOn[] (BJJ and Wrestling), absent when not logged.
+ *   Payload `schemaVersion` is 50.
  * - 39: `steps_logs[]` added, one row per day with a step total. New `cardio_logs[]` rows are never "occupational".
  *   Payload `schemaVersion` is 49.
  * - 38: `martial_arts_logs[]` added, one row per class. Classes are not in `cardio_logs[]` or `session_logs[]`.
@@ -30,7 +32,7 @@ import type { DirtyRow } from './db';
  * - 30: `stress_logs[]` (general check-in) adds mood, energy, focus, irritability, schoolLoad, sleepHours, tags; `readiness_logs[]`
  *   adds painSite. All are null when not logged. Payload `schemaVersion` is 40.
  */
-export const EXPORT_SCHEMA_VERSION = 39;
+export const EXPORT_SCHEMA_VERSION = 40;
 import {
   NUTRITION_DAY_TYPES,
   SESSION_LABEL_TYPES,
@@ -513,6 +515,9 @@ function martialArtsFields(): SchemaEntry {
       discipline: '"wrestling" | "judo" | "bjj" | "mma" | "muay_thai" | "boxing" | "striking"',
       durationMin: 'number (not counted as cardio)',
       notes: 'string | undefined',
+      giStyle: '"gi" | "nogi" | undefined (BJJ only; classes before this field have none)',
+      'workedOn[].name': 'string (BJJ position or wrestling technique, as shown; some are typed in by the user)',
+      'workedOn[].types': 'string[] (BJJ technique types from that position, e.g. "Sweeps"; empty for wrestling or when not picked)',
       loggedAt: 'ISO timestamp of the entry, not of the class',
     },
   };

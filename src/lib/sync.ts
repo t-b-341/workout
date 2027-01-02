@@ -7,6 +7,7 @@ import { offerDeleteUndo, type UndoRemoteTable } from './deleteUndoCoordinator';
 import { createClient } from './supabase/client';
 import { LIFTS, PRESCRIPTIONS, TEMPLATES } from './seed';
 import { bonkPushPayload } from './bonkCheckin';
+import { classPushPayload } from './martialArts';
 import { fromRemote, toRemote } from './syncCodec';
 import { clearFlushFailures, recordFlushFailures, recordSyncError } from './syncDiagnostics';
 import { fetchAllPages } from './syncPaging';
@@ -891,7 +892,9 @@ async function pushOne(item: DirtyRow, authUserId: string | null): Promise<Error
       ? readinessPushPayload(rest as ReadinessLog)
       : item.table === 'bonk_checkins'
         ? bonkPushPayload(rest as BonkCheckin)
-        : (toRemote(rest) as Record<string, unknown>),
+        : item.table === 'martial_arts_logs'
+          ? classPushPayload(rest as MartialArtsLog)
+          : (toRemote(rest) as Record<string, unknown>),
     authUserId,
   );
   if (typeof payload.id === 'string') {

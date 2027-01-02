@@ -21,6 +21,8 @@ export const SETTING_KEYS = {
   disabledQuickTiers: 'quick:disabledTiers:v1',
   hiddenCheckinItems: 'checkin:hiddenItems:v1',
   hiddenHistoryTabs: 'history:hiddenTabs:v1',
+  customBjjTechniques: 'martial:customBjj:v1',
+  customWrestlingTechniques: 'martial:customWrestling:v1',
   favoriteLifts: 'favorite-lifts:v1',
   mesocycle: 'mesocycle:config',
   recoveryPrefs: 'recovery:prefs',
