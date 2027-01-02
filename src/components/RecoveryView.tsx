@@ -14,7 +14,6 @@ import {
   useSleepForDate,
   useStoicCheckinForDate,
   useStoicMomentsForDate,
-  useCaffeineLogsForDate,
   useRelationshipCheckinForDate,
   useStressForDate,
   useTodayPlanTemplateId,
@@ -43,6 +42,12 @@ import {
   usFlozToMl,
   type RecoveryPrefs,
 } from '@/lib/recoveryPrefs';
+import {
+  CHECKIN_GROUPS,
+  useHiddenCheckinItems,
+  type CheckinGroupTitle,
+  type CheckinItemId,
+} from '@/lib/checkinItems';
 import { kcalFromMacros } from '@/lib/macros';
 import { dayMood } from '@/lib/mood';
 import { relationshipRowSummary } from '@/lib/relationshipSummary';
@@ -53,7 +58,6 @@ import { ensureSessionPersisted, flushDirty, localDelete, localUpsert } from '@/
 import { todayIso } from '@/lib/time';
 import type {
   BodyweightLog,
-  CaffeineLog,
   HydrationLog,
   InjuryEpisode,
   MindfulnessLog,
@@ -73,6 +77,7 @@ import { BodyweightQuickLog } from './BodyweightQuickLog';
 import { BodyMeasurementsQuickLog } from './BodyMeasurementsQuickLog';
 import { BodyTrackingCards } from './BodyTrackingCards';
 import { InjuryTrackingPanel } from './InjuryTrackingPanel';
+import { CheckinItemsSheet } from './CheckinItemsSheet';
 import { CollapsibleCard } from './CollapsibleCard';
 import { DayNotesCard } from './DayNotesCard';
 import { MacroTrendCard } from './MacroTrendCard';
@@ -494,12 +499,6 @@ function nutritionRowSummary(log: NutritionLog | undefined): string {
   return `${Math.round(kcal)} kcal`;
 }
 
-function caffeineRowSummary(logs: CaffeineLog[] | undefined): string {
-  const total = (logs ?? []).reduce((sum, row) => sum + row.amountMg, 0);
-  if (total <= 0) return 'Not logged';
-  return `${total} mg`;
-}
-
 function stressRowSummary(rows: RatedStressLog[]): string {
   if (rows.length === 0) return 'Not logged';
   const only = rows[0];
@@ -534,7 +533,18 @@ function oneLinePreview(text: string): string {
   return flat.length > 80 ? `${flat.slice(0, 79)}…` : flat;
 }
 
-function CheckinGroup({ title, children }: { title: string; children: ReactNode }) {
+/** A titled group of rows. Gone, heading included, when every item in it is hidden. */
+function CheckinGroup({
+  title,
+  show,
+  children,
+}: {
+  title: CheckinGroupTitle;
+  show: (id: CheckinItemId) => boolean;
+  children: ReactNode;
+}) {
+  const items = CHECKIN_GROUPS.find((group) => group.title === title)?.items ?? [];
+  if (!items.some((item) => show(item.id))) return null;
   return (
     <section className="space-y-2">
       <h2 className="px-1 text-xs font-medium uppercase tracking-wider text-zinc-500">{title}</h2>
@@ -545,6 +555,11 @@ function CheckinGroup({ title, children }: { title: string; children: ReactNode 
 
 export function RecoveryView() {
   const date = todayIso();
+  const hiddenItems = useHiddenCheckinItems();
+  const show = (id: CheckinItemId) => hiddenItems !== undefined && !hiddenItems.includes(id);
+  const allHidden =
+    hiddenItems !== undefined && !CHECKIN_GROUPS.some((group) => group.items.some((item) => show(item.id)));
+  const [editingItems, setEditingItems] = useState(false);
   const [showStoicMoment, setShowStoicMoment] = useState(false);
   const stoicMoments = useStoicMomentsForDate(date);
   const yesterday = addDaysIso(date, -1);
@@ -565,7 +580,6 @@ export function RecoveryView() {
   const napReadiness = useReadinessForDate(date);
   const measurementsToday = useBodyMeasurementsForDate(date);
   const stoicCheckin = useStoicCheckinForDate(date);
-  const caffeineLogs = useCaffeineLogsForDate(date);
   const relationship = useRelationshipCheckinForDate(date);
   const bodyweightToday = useBodyweightForDate(date);
   const injuryEpisodes = useAllInjuryEpisodes();
@@ -606,43 +620,60 @@ export function RecoveryView() {
 
   return (
     <PageShell className="p-4 space-y-4">
-      <PageHeader title="Daily Check-In" />
-
-      <div data-testid="daily-recovery-score" className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4">
-        <div className="flex items-start justify-between gap-2">
-          <div className="text-xs uppercase tracking-wider text-zinc-500 shrink-0">Daily recovery</div>
+      <PageHeader
+        title="Daily Check-In"
+        action={
           <button
             type="button"
-            onClick={() => setRecoveryHelpOpen(true)}
-            className="shrink-0 text-xs font-medium text-amber-500 hover:text-amber-400 pb-0.5"
+            aria-label="Edit items"
+            onClick={() => setEditingItems(true)}
+            className="h-11 rounded-xl px-3 text-sm font-medium text-amber-400 hover:bg-zinc-900 hover:text-amber-300"
           >
-            More
+            Edit
           </button>
-        </div>
-        <div className="text-3xl font-semibold mt-1">{score.compositeScore == null ? '—' : score.compositeScore}</div>
-        {score.band == null ? (
-          <div className="text-sm text-zinc-400 mt-1">{recoveryInsufficientDataLine(score)}</div>
-        ) : (
-          <div className="text-sm text-zinc-400 mt-1">
-            Band: <span className="text-zinc-200 capitalize">{score.band}</span>
+        }
+      />
+      {allHidden && (
+        <p className="px-1 text-sm text-zinc-500">Everything here is hidden. Tap Edit to show items.</p>
+      )}
+
+      {show('score') && (
+        <div data-testid="daily-recovery-score" className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="text-xs uppercase tracking-wider text-zinc-500 shrink-0">Daily recovery</div>
+            <button
+              type="button"
+              onClick={() => setRecoveryHelpOpen(true)}
+              className="shrink-0 text-xs font-medium text-amber-500 hover:text-amber-400 pb-0.5"
+            >
+              More
+            </button>
           </div>
-        )}
-        <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-          <Stat
-            label={
-              yesterdayReadiness?.napDurationMin != null && yesterdayReadiness.napDurationMin > 0
-                ? "Sleep (+ yesterday's nap)"
-                : 'Sleep'
-            }
-            value={score.sleepScore}
-          />
-          <Stat label="Hydration (yesterday)" value={score.hydrationScore} />
-          <Stat label="Nutrition (yesterday)" value={score.nutritionScore} />
-          <Stat label="Readiness" value={score.readinessScore} />
-          <Stat label="Stress" value={score.stressScore} />
-          <Stat label="Mindfulness" value={score.mindfulnessScore} />
+          <div className="text-3xl font-semibold mt-1">{score.compositeScore == null ? '—' : score.compositeScore}</div>
+          {score.band == null ? (
+            <div className="text-sm text-zinc-400 mt-1">{recoveryInsufficientDataLine(score)}</div>
+          ) : (
+            <div className="text-sm text-zinc-400 mt-1">
+              Band: <span className="text-zinc-200 capitalize">{score.band}</span>
+            </div>
+          )}
+          <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+            <Stat
+              label={
+                yesterdayReadiness?.napDurationMin != null && yesterdayReadiness.napDurationMin > 0
+                  ? "Sleep (+ yesterday's nap)"
+                  : 'Sleep'
+              }
+              value={score.sleepScore}
+            />
+            <Stat label="Hydration (yesterday)" value={score.hydrationScore} />
+            <Stat label="Nutrition (yesterday)" value={score.nutritionScore} />
+            <Stat label="Readiness" value={score.readinessScore} />
+            <Stat label="Stress" value={score.stressScore} />
+            <Stat label="Mindfulness" value={score.mindfulnessScore} />
+          </div>
         </div>
-      </div>
+      )}
 
       <DailyRecoveryExplainSheet
         open={recoveryHelpOpen}
@@ -650,7 +681,7 @@ export function RecoveryView() {
         weights={compositeExplainWeights}
       />
 
-      {(performanceRecommendations.length > 0 || plan.band != null) && (
+      {show('recommendations') && (performanceRecommendations.length > 0 || plan.band != null) && (
         <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 space-y-2">
           <div className="text-sm font-medium">Today&apos;s recommendations</div>
           {performanceRecommendations.length > 0 && (
@@ -671,84 +702,109 @@ export function RecoveryView() {
         </div>
       )}
 
-      <CheckinGroup title="Morning">
-        <CollapsibleCard sectionId="checkin-sleep" title="Sleep" summary={sleepRowSummary(sleep)}>
-          <SleepSection date={date} existing={sleep} />
-        </CollapsibleCard>
-        <CollapsibleCard sectionId="checkin-nap" title="Nap" summary={napRowSummary(napReadiness)}>
-          <NapQuickLogCard date={date} />
-        </CollapsibleCard>
-        <CollapsibleCard sectionId="checkin-hrv" title="Morning HRV" summary={hrvRowSummary(napReadiness)}>
-          <HrvQuickLogCard date={date} />
-        </CollapsibleCard>
-        <CollapsibleCard
-          sectionId="checkin-reflection"
-          title="Morning reflection"
-          summary={reflectionRowSummary(stoicCheckin, stoicMoments?.length ?? 0)}
-        >
-          <StoicCheckinCard
-            date={date}
-            momentCount={stoicMoments?.length ?? 0}
-            onQuickMoment={() => setShowStoicMoment(true)}
-          />
-        </CollapsibleCard>
+      <CheckinGroup title="Morning" show={show}>
+        {show('sleep') && (
+          <CollapsibleCard sectionId="checkin-sleep" title="Sleep" summary={sleepRowSummary(sleep)}>
+            <SleepSection date={date} existing={sleep} />
+          </CollapsibleCard>
+        )}
+        {show('nap') && (
+          <CollapsibleCard sectionId="checkin-nap" title="Nap" summary={napRowSummary(napReadiness)}>
+            <NapQuickLogCard date={date} />
+          </CollapsibleCard>
+        )}
+        {show('hrv') && (
+          <CollapsibleCard sectionId="checkin-hrv" title="Morning HRV" summary={hrvRowSummary(napReadiness)}>
+            <HrvQuickLogCard date={date} />
+          </CollapsibleCard>
+        )}
+        {show('reflection') && (
+          <CollapsibleCard
+            sectionId="checkin-reflection"
+            title="Morning reflection"
+            summary={reflectionRowSummary(stoicCheckin, stoicMoments?.length ?? 0)}
+          >
+            <StoicCheckinCard
+              date={date}
+              momentCount={stoicMoments?.length ?? 0}
+              onQuickMoment={() => setShowStoicMoment(true)}
+            />
+          </CollapsibleCard>
+        )}
       </CheckinGroup>
 
-      <CheckinGroup title="Intake">
-        <CollapsibleCard sectionId="checkin-ate" title="Did you eat?" summary={ateRowSummary(nutrition)}>
-          <DidYouEatQuickSection date={date} existing={nutrition} prefs={prefs} />
-        </CollapsibleCard>
-        <CollapsibleCard sectionId="checkin-hydration" title="Hydration" summary={hydrationRowSummary(hydration)}>
-          <HydrationSection date={date} existing={hydration} prefs={prefs} />
-        </CollapsibleCard>
-        <CollapsibleCard sectionId="checkin-nutrition" title="Nutrition & macros" summary={nutritionRowSummary(nutrition)}>
-          <NutritionSection date={date} existing={nutrition} prefs={prefs} />
-        </CollapsibleCard>
-        <CollapsibleCard sectionId="checkin-caffeine" title="Caffeine" summary={caffeineRowSummary(caffeineLogs)}>
-          <CaffeineCard date={date} />
-        </CollapsibleCard>
-        <SupplementsYesterdayRow sectionId="checkin-supplements" />
-        <MacroTrendCard date={date} />
+      <CheckinGroup title="Intake" show={show}>
+        {show('ate') && (
+          <CollapsibleCard sectionId="checkin-ate" title="Did you eat?" summary={ateRowSummary(nutrition)}>
+            <DidYouEatQuickSection date={date} existing={nutrition} prefs={prefs} />
+          </CollapsibleCard>
+        )}
+        {show('hydration') && (
+          <CollapsibleCard sectionId="checkin-hydration" title="Hydration" summary={hydrationRowSummary(hydration)}>
+            <HydrationSection date={date} existing={hydration} prefs={prefs} />
+          </CollapsibleCard>
+        )}
+        {show('nutrition') && (
+          <CollapsibleCard sectionId="checkin-nutrition" title="Nutrition & macros" summary={nutritionRowSummary(nutrition)}>
+            <NutritionSection date={date} existing={nutrition} prefs={prefs} />
+          </CollapsibleCard>
+        )}
+        {show('supplements') && <SupplementsYesterdayRow sectionId="checkin-supplements" />}
+        {show('macro') && <MacroTrendCard date={date} />}
       </CheckinGroup>
 
-      <CheckinGroup title="Mind">
-        <CollapsibleCard sectionId="checkin-notes" title="Day's notes" summary={oneLinePreview(dayNote?.text ?? '')}>
-          <DayNotesCard date={date} />
-        </CollapsibleCard>
-        <CollapsibleCard sectionId="checkin-stress" title="Stress check" summary={stressRowSummary(stress)}>
-          <StressSection date={date} entries={stress} />
-        </CollapsibleCard>
-        <CollapsibleCard
-          sectionId="checkin-mindfulness"
-          title="Meditation / mindfulness"
-          summary={mindfulnessRowSummary(mindfulness)}
-        >
-          <MindfulnessEntriesSection date={date} />
-        </CollapsibleCard>
-        <CollapsibleCard
-          sectionId="checkin-relationship"
-          title="Relationship"
-          summary={relationshipRowSummary(relationship)}
-        >
-          <RelationshipCheckinCard date={date} checkins={checkins ?? []} />
-        </CollapsibleCard>
+      <CheckinGroup title="Mind" show={show}>
+        {show('notes') && (
+          <CollapsibleCard sectionId="checkin-notes" title="Day's notes" summary={oneLinePreview(dayNote?.text ?? '')}>
+            <DayNotesCard date={date} />
+          </CollapsibleCard>
+        )}
+        {show('stress') && (
+          <CollapsibleCard sectionId="checkin-stress" title="Stress check" summary={stressRowSummary(stress)}>
+            <StressSection date={date} entries={stress} />
+          </CollapsibleCard>
+        )}
+        {show('mindfulness') && (
+          <CollapsibleCard
+            sectionId="checkin-mindfulness"
+            title="Meditation / mindfulness"
+            summary={mindfulnessRowSummary(mindfulness)}
+          >
+            <MindfulnessEntriesSection date={date} />
+          </CollapsibleCard>
+        )}
+        {show('relationship') && (
+          <CollapsibleCard
+            sectionId="checkin-relationship"
+            title="Relationship"
+            summary={relationshipRowSummary(relationship)}
+          >
+            <RelationshipCheckinCard date={date} checkins={checkins ?? []} />
+          </CollapsibleCard>
+        )}
       </CheckinGroup>
 
-      <CheckinGroup title="Body">
-        <CollapsibleCard sectionId="checkin-bodyweight" title="Bodyweight" summary={bodyweightRowSummary(bodyweightToday)}>
-          <BodyweightQuickLog date={date} />
-        </CollapsibleCard>
-        <CollapsibleCard
-          sectionId="checkin-measurements"
-          title="Body measurements"
-          summary={measurementsToday ? 'Logged today' : 'Not logged today'}
-        >
-          <BodyMeasurementsQuickLog date={date} />
-        </CollapsibleCard>
-        <BodyTrackingCards />
-        <CollapsibleCard sectionId="checkin-injuries" title="Current injuries & body state" summary={injuryRowSummary(injuryEpisodes)}>
-          <InjuryTrackingPanel />
-        </CollapsibleCard>
+      <CheckinGroup title="Body" show={show}>
+        {show('bodyweight') && (
+          <CollapsibleCard sectionId="checkin-bodyweight" title="Bodyweight" summary={bodyweightRowSummary(bodyweightToday)}>
+            <BodyweightQuickLog date={date} />
+          </CollapsibleCard>
+        )}
+        {show('measurements') && (
+          <CollapsibleCard
+            sectionId="checkin-measurements"
+            title="Body measurements"
+            summary={measurementsToday ? 'Logged today' : 'Not logged today'}
+          >
+            <BodyMeasurementsQuickLog date={date} />
+          </CollapsibleCard>
+        )}
+        <BodyTrackingCards showWeekly={show('weekly')} showLastLogged={show('lastLogged')} />
+        {show('injuries') && (
+          <CollapsibleCard sectionId="checkin-injuries" title="Current injuries & body state" summary={injuryRowSummary(injuryEpisodes)}>
+            <InjuryTrackingPanel />
+          </CollapsibleCard>
+        )}
       </CheckinGroup>
 
       {showStoicMoment && (
@@ -756,6 +812,10 @@ export function RecoveryView() {
           date={date}
           onClose={() => setShowStoicMoment(false)}
         />
+      )}
+      {/* Last, so the page's row spacing doesn't lift it off the bottom. */}
+      {editingItems && hiddenItems && (
+        <CheckinItemsSheet hidden={hiddenItems} onClose={() => setEditingItems(false)} />
       )}
     </PageShell>
   );
@@ -830,89 +890,6 @@ function DidYouEatQuickSection({
             </li>
           ))}
         </ul>
-      )}
-    </div>
-  );
-}
-
-function CaffeineCard({ date }: { date: string }) {
-  const logs = useCaffeineLogsForDate(date);
-  const [busy, setBusy] = useState(false);
-
-  const totalMg = (logs ?? []).reduce(
-    (sum, l) => sum + l.amountMg, 0,
-  );
-
-  async function logPiece(pieces: number) {
-    setBusy(true);
-    try {
-      await localUpsert('caffeine_logs', {
-        id: `caff-${date}-${Date.now()}`,
-        date,
-        loggedAt: new Date().toISOString(),
-        amountMg: 125 * pieces,
-        pieces,
-        updatedAt: new Date().toISOString(),
-      });
-      await flushDirty().catch(() => {});
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="rounded-2xl border border-zinc-800
-      bg-zinc-900 p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="text-xs uppercase tracking-wide
-            text-zinc-500">Caffeine</div>
-          <div className="text-sm font-medium text-zinc-200">
-            {totalMg > 0
-              ? `${totalMg}mg today`
-              : 'None logged'}
-          </div>
-        </div>
-        {totalMg >= 400 && (
-          <span className="text-[10px] text-amber-400
-            border border-amber-800/40 rounded-full px-2 py-0.5">
-            ≥400mg
-          </span>
-        )}
-      </div>
-
-      <div className="flex gap-2">
-        {[1, 2, 3].map(n => (
-          <button
-            key={n}
-            type="button"
-            disabled={busy}
-            onClick={() => void logPiece(n)}
-            className="flex-1 h-9 rounded-xl bg-zinc-800
-              border border-zinc-700 text-xs text-zinc-300
-              hover:bg-zinc-700 transition-colors
-              disabled:opacity-50"
-          >
-            +{n} ({n * 125}mg)
-          </button>
-        ))}
-      </div>
-
-      {(logs ?? []).length > 0 && (
-        <div className="space-y-1">
-          {logs!.map(l => (
-            <div key={l.id}
-              className="flex items-center justify-between
-              text-xs text-zinc-500">
-              <span>
-                {new Date(l.loggedAt).toLocaleTimeString(
-                  [], { hour: '2-digit', minute: '2-digit' },
-                )} — {l.pieces} piece{l.pieces > 1 ? 's' : ''}
-              </span>
-              <span className="font-mono">{l.amountMg}mg</span>
-            </div>
-          ))}
-        </div>
       )}
     </div>
   );

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 
 /** 44×44 gear. Stays out of the bottom nav so check-in and Today keep five tabs. */
 export function SettingsGearLink() {
@@ -30,10 +31,13 @@ export function SettingsGearLink() {
 export function PageHeader({
   title,
   titleAs = 'h1',
+  action,
 }: {
   title: string;
   /** Today already has a workout heading, so its page label stays a paragraph. */
   titleAs?: 'h1' | 'p';
+  /** Sits left of the gear. */
+  action?: ReactNode;
 }) {
   const className = 'min-w-0 truncate text-xl font-semibold text-zinc-100';
   return (
@@ -43,7 +47,10 @@ export function PageHeader({
       ) : (
         <p className={className}>{title}</p>
       )}
-      <SettingsGearLink />
+      <div className="flex shrink-0 items-center">
+        {action}
+        <SettingsGearLink />
+      </div>
     </div>
   );
 }
