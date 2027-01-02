@@ -44,6 +44,7 @@ import {
 } from '@/lib/recoveryPrefs';
 import {
   CHECKIN_GROUPS,
+  toggleCheckinItemHidden,
   useHiddenCheckinItems,
   type CheckinGroupTitle,
   type CheckinItemId,
@@ -77,7 +78,6 @@ import { BodyweightQuickLog } from './BodyweightQuickLog';
 import { BodyMeasurementsQuickLog } from './BodyMeasurementsQuickLog';
 import { BodyTrackingCards } from './BodyTrackingCards';
 import { InjuryTrackingPanel } from './InjuryTrackingPanel';
-import { CheckinItemsSheet } from './CheckinItemsSheet';
 import { CollapsibleCard } from './CollapsibleCard';
 import { DayNotesCard } from './DayNotesCard';
 import { MacroTrendCard } from './MacroTrendCard';
@@ -85,6 +85,7 @@ import { PageHeader } from './SettingsGearLink';
 import { PageShell } from './PageShell';
 import { SupplementsYesterdayRow } from './SupplementsCard';
 import { MindfulnessEntriesSection } from './MindfulnessEntriesSection';
+import { VisibleItemsSheet } from './VisibleItemsSheet';
 
 function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
@@ -815,7 +816,14 @@ export function RecoveryView() {
       )}
       {/* Last, so the page's row spacing doesn't lift it off the bottom. */}
       {editingItems && hiddenItems && (
-        <CheckinItemsSheet hidden={hiddenItems} onClose={() => setEditingItems(false)} />
+        <VisibleItemsSheet
+          title="Show on Daily Check-In"
+          note="Today doesn't change, and nothing you logged is deleted. Applies on all your devices."
+          groups={CHECKIN_GROUPS}
+          hidden={hiddenItems}
+          onToggle={(id) => void toggleCheckinItemHidden(id)}
+          onClose={() => setEditingItems(false)}
+        />
       )}
     </PageShell>
   );

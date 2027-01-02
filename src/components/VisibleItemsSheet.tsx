@@ -1,10 +1,38 @@
 'use client';
 
 import { useEffect } from 'react';
-import { CHECKIN_GROUPS, toggleCheckinItemHidden } from '@/lib/checkinItems';
 
-/** Switches for what shows on Daily Check-In. */
-export function CheckinItemsSheet({ hidden, onClose }: { hidden: readonly string[]; onClose: () => void }) {
+type ItemGroup<Id extends string> = {
+  /** Omit for a single plain list. */
+  title?: string;
+  items: readonly { id: Id; label: string }[];
+};
+
+/** A switch per item for what a page shows: Daily Check-In rows, History categories. */
+export function VisibleItemsSheet<Id extends string>({
+  title,
+  note,
+  groups,
+  hidden,
+  keepOne = false,
+  onToggle,
+  onShowAll,
+  onClose,
+}: {
+  title: string;
+  note: string;
+  groups: readonly ItemGroup<Id>[];
+  hidden: readonly string[];
+  /** Locks the switch of the last item shown. */
+  keepOne?: boolean;
+  onToggle: (id: Id) => void;
+  /** Omit for no Show all button. */
+  onShowAll?: () => void;
+  onClose: () => void;
+}) {
+  const items = groups.flatMap((group) => group.items);
+  const shownCount = items.filter((item) => !hidden.includes(item.id)).length;
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -19,18 +47,16 @@ export function CheckinItemsSheet({ hidden, onClose }: { hidden: readonly string
       <div
         role="dialog"
         aria-modal="true"
-        aria-labelledby="checkin-items-title"
-        data-testid="checkin-items-sheet"
+        aria-labelledby="visible-items-title"
+        data-testid="visible-items-sheet"
         className="relative w-full max-w-lg rounded-t-3xl sm:rounded-3xl border border-zinc-800 bg-zinc-950 shadow-2xl max-h-[min(92dvh,760px)] flex flex-col"
       >
         <div className="p-4 border-b border-zinc-800 shrink-0 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 id="checkin-items-title" className="text-lg font-semibold text-zinc-100">
-              Show on Daily Check-In
+            <h2 id="visible-items-title" className="text-lg font-semibold text-zinc-100">
+              {title}
             </h2>
-            <p className="text-xs text-zinc-500 mt-1">
-              Today doesn&apos;t change, and nothing you logged is deleted. Applies on all your devices.
-            </p>
+            <p className="text-xs text-zinc-500 mt-1">{note}</p>
           </div>
           <button
             type="button"
@@ -41,9 +67,19 @@ export function CheckinItemsSheet({ hidden, onClose }: { hidden: readonly string
           </button>
         </div>
         <div className="overflow-y-auto flex-1 p-4 space-y-4">
-          {CHECKIN_GROUPS.map((group) => (
-            <section key={group.title}>
-              <h3 className="text-xs uppercase tracking-wider text-zinc-500">{group.title}</h3>
+          {onShowAll && (
+            <button
+              type="button"
+              disabled={shownCount === items.length}
+              onClick={onShowAll}
+              className="h-11 w-full rounded-xl border border-zinc-700 bg-zinc-900 text-sm font-medium text-zinc-100 disabled:opacity-40"
+            >
+              Show all
+            </button>
+          )}
+          {groups.map((group, i) => (
+            <section key={group.title ?? i}>
+              {group.title && <h3 className="text-xs uppercase tracking-wider text-zinc-500">{group.title}</h3>}
               {group.items.map(({ id, label }) => {
                 const shown = !hidden.includes(id);
                 return (
@@ -52,9 +88,10 @@ export function CheckinItemsSheet({ hidden, onClose }: { hidden: readonly string
                     <button
                       type="button"
                       aria-pressed={shown}
+                      disabled={keepOne && shown && shownCount === 1}
                       aria-label={shown ? `Hide ${label}` : `Show ${label}`}
-                      onClick={() => void toggleCheckinItemHidden(id)}
-                      className={`shrink-0 h-9 w-14 rounded-full relative transition-colors ${shown ? 'bg-amber-500' : 'bg-zinc-700'}`}
+                      onClick={() => onToggle(id)}
+                      className={`shrink-0 h-9 w-14 rounded-full relative transition-colors disabled:opacity-40 ${shown ? 'bg-amber-500' : 'bg-zinc-700'}`}
                     >
                       <span className={`absolute top-1 h-7 w-7 rounded-full bg-zinc-950 transition-[left] ${shown ? 'left-6' : 'left-1'}`} />
                     </button>

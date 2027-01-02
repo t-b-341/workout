@@ -33,7 +33,7 @@ const ROWS = [
   'Current injuries & body state',
 ] as const;
 
-const sheet = (page: Page) => page.getByTestId('checkin-items-sheet');
+const sheet = (page: Page) => page.getByTestId('visible-items-sheet');
 const row = (page: Page, title: string) =>
   page.locator('button[aria-expanded]').filter({ has: page.getByText(title, { exact: true }) });
 const toggle = (page: Page, action: 'Hide' | 'Show', name: string) =>

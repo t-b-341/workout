@@ -20,6 +20,7 @@ export const SETTING_KEYS = {
   disabledMeasureFields: 'measure:disabledFields:v1',
   disabledQuickTiers: 'quick:disabledTiers:v1',
   hiddenCheckinItems: 'checkin:hiddenItems:v1',
+  hiddenHistoryTabs: 'history:hiddenTabs:v1',
   favoriteLifts: 'favorite-lifts:v1',
   mesocycle: 'mesocycle:config',
   recoveryPrefs: 'recovery:prefs',
