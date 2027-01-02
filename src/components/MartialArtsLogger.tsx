@@ -1,12 +1,21 @@
 'use client';
 
 import { useState } from 'react';
-import { buildClassRows, DEFAULT_CLASS_MIN, MARTIAL_ARTS, martialArtLabel, type ClassEntry } from '@/lib/martialArts';
+import {
+  buildClassRows,
+  classTitle,
+  DEFAULT_CLASS_MIN,
+  isDetailedArt,
+  MARTIAL_ARTS,
+  workedOnLine,
+  type ClassEntry,
+} from '@/lib/martialArts';
 import { flushDirty, localUpsert } from '@/lib/sync';
 import { todayIso } from '@/lib/time';
 import type { MartialArt, MartialArtsLog } from '@/lib/types';
 import { PageShell } from './PageShell';
 import { LooseIntField } from './WeightStepper';
+import { WorkedOnFields } from './WorkedOnFields';
 
 /** Quick Session → Martial arts: log one or more classes after the fact (task 028). */
 export function MartialArtsLogger({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
@@ -20,6 +29,7 @@ export function MartialArtsLogger({ onBack, onDone }: { onBack: () => void; onDo
     return entry ? [{ id, label, entry }] : [];
   });
   const futureDate = date > todayIso();
+  const needsGi = picked.bjj !== undefined && !picked.bjj.giStyle;
 
   function toggle(id: MartialArt) {
     setPicked((cur) => ({ ...cur, [id]: cur[id] ? undefined : { durationMin: DEFAULT_CLASS_MIN, notes: '' } }));
@@ -52,7 +62,8 @@ export function MartialArtsLogger({ onBack, onDone }: { onBack: () => void; onDo
           <ul className="text-sm text-zinc-300">
             {logged.map((row) => (
               <li key={row.id}>
-                {martialArtLabel(row.discipline)} · {row.durationMin} min
+                {classTitle(row)} · {row.durationMin} min
+                {row.workedOn && <div className="text-xs text-zinc-400 break-words">{workedOnLine(row)}</div>}
               </li>
             ))}
           </ul>
@@ -106,6 +117,9 @@ export function MartialArtsLogger({ onBack, onDone }: { onBack: () => void; onDo
               min
             </div>
           </div>
+          {isDetailedArt(id) && (
+            <WorkedOnFields art={id} value={entry} onChange={(details) => change(id, details)} />
+          )}
           <input
             aria-label={`${label} notes`}
             placeholder="Notes (optional)"
@@ -128,9 +142,11 @@ export function MartialArtsLogger({ onBack, onDone }: { onBack: () => void; onDo
       </label>
       {futureDate && <p className="text-xs text-amber-400">Pick today or an earlier date.</p>}
 
+      {needsGi && <p className="text-xs text-amber-400">Pick Gi or No-Gi to log BJJ.</p>}
+
       <button
         type="button"
-        disabled={busy || chosen.length === 0 || !date || futureDate}
+        disabled={busy || chosen.length === 0 || needsGi || !date || futureDate}
         onClick={() => void save()}
         className="w-full h-14 rounded-2xl bg-amber-500 text-zinc-950 font-semibold disabled:opacity-50"
       >

@@ -33,6 +33,8 @@ describe('buildExportSchemaDocumentation', () => {
     expect(doc.bonk_checkins?.fields.drank).toContain('unknown');
     expect(doc.bonk_drinks?.fields.loggedAt).toContain('one drink');
     expect(doc.martial_arts_logs?.fields.discipline).toContain('striking');
+    expect(doc.martial_arts_logs?.fields.giStyle).toContain('nogi');
+    expect(doc.martial_arts_logs?.fields['workedOn[].types']).toContain('string[]');
     expect(doc.recovery_scores?.fields.sleepScore).toContain('null');
     expect(doc.recovery_scores?.fields.compositeScore).toContain('null');
     expect(doc.recovery_scores?.fields.band).toContain('null');
@@ -41,7 +43,7 @@ describe('buildExportSchemaDocumentation', () => {
 
 describe('EXPORT_SCHEMA_VERSION', () => {
   it('matches the current full local export payload schema', () => {
-    expect(EXPORT_SCHEMA_VERSION).toBe(39);
+    expect(EXPORT_SCHEMA_VERSION).toBe(40);
   });
 });
 

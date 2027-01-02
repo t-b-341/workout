@@ -758,6 +758,11 @@ export type BonkCheckin = {
 
 export type MartialArt = 'wrestling' | 'judo' | 'bjj' | 'mma' | 'muay_thai' | 'boxing' | 'striking';
 
+export type GiStyle = 'gi' | 'nogi';
+
+/** A BJJ position with the technique types covered from it, or a wrestling technique with no types. Named as shown. */
+export type WorkedOn = { name: string; types: string[] };
+
 /** One martial arts class (task 028). Kept apart from cardio and lifting, so neither counts it. */
 export type MartialArtsLog = {
   id: string;
@@ -767,6 +772,10 @@ export type MartialArtsLog = {
   discipline: MartialArt;
   durationMin: number;
   notes?: string;
+  /** BJJ only. Absent on classes logged before task 035. */
+  giStyle?: GiStyle;
+  /** BJJ and Wrestling only. Absent when nothing was picked. */
+  workedOn?: WorkedOn[];
   /** ISO timestamp of the entry, not of the class. */
   loggedAt: string;
 };

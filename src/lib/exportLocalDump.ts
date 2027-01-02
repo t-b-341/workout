@@ -84,7 +84,7 @@ import { todayIso } from './time';
  * Export payload schema — bump when top-level export shape changes.
  * 39: `recovery_scores[]` — missing pillar and composite scores are null, not a placeholder 60.
  */
-const FULL_LOCAL_EXPORT_SCHEMA_VERSION = 49;
+const FULL_LOCAL_EXPORT_SCHEMA_VERSION = 50;
 
 const MEANINGFUL_META_PREFIXES = [
   'workout:supplements:v1:',

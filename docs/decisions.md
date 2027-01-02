@@ -50,6 +50,8 @@ Append new rows; don't edit old ones.
 | 2027-01-01 | History categories are picked from a Categories sheet with Show all, sharing the Daily Check-In sheet; the last one shown can't be hidden | Tristian asked for a similar feature there; an empty History would look broken (task 033) |
 | 2027-01-01 | PRs opens on Bests with exercise, reps and time filters that combine; the record feed moves to Timeline | The feed only holds record-breaking sets, so it can't answer "best squat triple in August" (task 034) |
 | 2027-01-01 | Bests match reps exactly, and opening PRs count in All time only | Tristian agreed to exact reps; opening PRs are dated the day they were added, not lifted (task 034) |
+| 2027-01-02 | BJJ classes record technique types per position, not two separate lists | Separate lists can't say which went with which (task 035) |
+| 2027-01-02 | What was worked on is stored on the class by name, and added techniques are synced settings | No new table, and past classes still read right after an added technique is removed (task 035) |
 
 ## Automation readiness
 
