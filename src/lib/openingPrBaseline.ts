@@ -1,12 +1,11 @@
 import { getDb } from '@/lib/db';
+import { OPENING_PR_SESSION_ID as SESSION_ID } from '@/lib/prBests';
 import { flushDirty, localUpsert } from '@/lib/sync';
 import { todayIso } from '@/lib/time';
 import type { SessionLog, SetIntent, SetLog } from '@/lib/types';
 
 /** Local flag: opening baseline session + sets were written once (v2 = dated with import-day calendar). */
 export const OPENING_PR_BASELINE_META_KEY = 'opening-pr-baseline-v2';
-
-const SESSION_ID = 'session-opening-pr-baseline';
 
 /** Synthetic PR-test rows default to max_test so baseline loads never masquerade as working-set progression. */
 function prTestBaselineSet(row: Omit<SetLog, 'intent'> & { intent?: SetIntent }): SetLog {

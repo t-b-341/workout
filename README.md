@@ -86,7 +86,8 @@ seed program loads on first run.
   - **Types** — each program day compared only to itself
   - **Weeks** — weekly volume / cardio / mode counts / pattern coverage /
     sets-per-muscle-group / top sets
-  - **PRs** — chronological PR feed (per-rep weight PRs)
+  - **PRs** — best set per exercise and rep count, filtered by exercise, reps
+    and time; Timeline is the chronological PR feed
   - **Goals** — lifting and bodyweight goals
   - **Muscle** — last-12-weeks pattern + muscle-group set counts
   - **BW** — bodyweight chart with raw + 4-week rolling average

@@ -48,6 +48,8 @@ Append new rows; don't edit old ones.
 | 2027-01-01 | Daily Check-In items are hidden from an Edit sheet on that page, as one synced setting per item; Today never reads it | Tristian asked for hiding on Daily Check-In only; 20 switches belong next to what they change, not in Settings (task 032) |
 | 2027-01-01 | Caffeine moves from Daily Check-In to Today, after Sleep last night | Tristian asked for it there (task 032) |
 | 2027-01-01 | History categories are picked from a Categories sheet with Show all, sharing the Daily Check-In sheet; the last one shown can't be hidden | Tristian asked for a similar feature there; an empty History would look broken (task 033) |
+| 2027-01-01 | PRs opens on Bests with exercise, reps and time filters that combine; the record feed moves to Timeline | The feed only holds record-breaking sets, so it can't answer "best squat triple in August" (task 034) |
+| 2027-01-01 | Bests match reps exactly, and opening PRs count in All time only | Tristian agreed to exact reps; opening PRs are dated the day they were added, not lifted (task 034) |
 
 ## Automation readiness
 

@@ -72,6 +72,7 @@ import { BodyweightLogEditSheet } from './BodyweightLogEditSheet';
 import { BodyMeasurementLogEditSheet } from './BodyMeasurementLogEditSheet';
 import { VisibleItemsSheet } from './VisibleItemsSheet';
 import { PageShell } from './PageShell';
+import { PrBests } from './PrBests';
 import { PullupTracker } from './PullupTracker';
 import { LIFTS, MUSCLE_GROUPS, PATTERNS, sortTemplatesProgramOrder } from '@/lib/seed';
 import { applyOpeningPrBaseline, OPENING_PR_BASELINE_META_KEY } from '@/lib/openingPrBaseline';
@@ -1147,6 +1148,7 @@ function PRsList({ sessions, sets, lifts }: { sessions: SessionLog[]; sets: SetL
   );
   const [baselineBusy, setBaselineBusy] = useState(false);
   const paged = usePagedList(feed, 30);
+  const [view, setView] = useState<'bests' | 'timeline'>('bests');
 
   // Group the visible page by month for legibility. prFeed order is unchanged.
   const groups = useMemo(() => {
@@ -1185,7 +1187,23 @@ function PRsList({ sessions, sets, lifts }: { sessions: SessionLog[]; sets: SetL
         </div>
       )}
 
-      {feed.length === 0 ? (
+      <div className="grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 bg-zinc-900 p-1">
+        {([['bests', 'Bests'], ['timeline', 'Timeline']] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={view === id}
+            onClick={() => setView(id)}
+            className={`h-11 rounded-lg text-sm ${view === id ? 'bg-zinc-700 font-medium text-zinc-100' : 'text-zinc-400'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {view === 'bests' ? (
+        <PrBests sessions={sessions} sets={sets} lifts={lifts} />
+      ) : feed.length === 0 ? (
         <div className="text-zinc-500 text-sm">
           No PRs yet — log sessions, or use &quot;Add opening PRs&quot; above.
         </div>
@@ -1230,12 +1248,14 @@ function PRsList({ sessions, sets, lifts }: { sessions: SessionLog[]; sets: SetL
           </div>
         ))
       )}
-      <PagedFooter
-        shown={paged.shown}
-        total={paged.total}
-        nextCount={paged.nextCount}
-        onShowMore={paged.showMore}
-      />
+      {view === 'timeline' && (
+        <PagedFooter
+          shown={paged.shown}
+          total={paged.total}
+          nextCount={paged.nextCount}
+          onShowMore={paged.showMore}
+        />
+      )}
     </div>
   );
 }
