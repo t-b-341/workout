@@ -80,7 +80,7 @@ seed program loads on first run.
   duration)
 - `/recovery` — Daily Check-In (sleep, intake, stress, and the other daily logs)
 - `/cardio` — log LISS / intervals + weekly 150-min rollup
-- `/history` — sixteen tabs:
+- `/history` — seventeen tabs (**Categories** picks which ones show):
   - **Sessions** — every session with sets, reasons, watch-flags
   - **Trends** — per-lift e1RM + volume sparklines
   - **Types** — each program day compared only to itself
@@ -94,6 +94,7 @@ seed program loads on first run.
   - **Diet** — nutrition logs
   - **Supplements** — supplement logs
   - **Caffeine** — caffeine logs
+  - **Bonk** — bonk check-ins and drinks
   - **Hydration** — hydration logs
   - **Injuries** — injury episodes
   - **HRV** — HRV readings and variability

@@ -47,6 +47,7 @@ Append new rows; don't edit old ones.
 | 2026-12-29 | A typed daily step total replaces on-feet shifts, and doesn't count as cardio; older shifts stay in the data | Tristian asked for steps instead. A web app can't read the phone's step count (task 029) |
 | 2027-01-01 | Daily Check-In items are hidden from an Edit sheet on that page, as one synced setting per item; Today never reads it | Tristian asked for hiding on Daily Check-In only; 20 switches belong next to what they change, not in Settings (task 032) |
 | 2027-01-01 | Caffeine moves from Daily Check-In to Today, after Sleep last night | Tristian asked for it there (task 032) |
+| 2027-01-01 | History categories are picked from a Categories sheet with Show all, sharing the Daily Check-In sheet; the last one shown can't be hidden | Tristian asked for a similar feature there; an empty History would look broken (task 033) |
 
 ## Automation readiness
 

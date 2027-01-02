@@ -28,6 +28,15 @@ import {
   useAllCaffeineLogs,
   useAllSupplementLogs,
 } from '@/lib/hooks';
+import {
+  HISTORY_TABS,
+  historyTabFrom,
+  showAllHistoryTabs,
+  toggleHistoryTabHidden,
+  useHiddenHistoryTabs,
+  visibleHistoryTabs,
+  type HistoryTab,
+} from '@/lib/historyTabs';
 import { getDb } from '@/lib/db';
 import { useComplexesById } from '@/lib/complexes';
 import { currentValueForGoal } from '@/lib/liftingGoals';
@@ -61,6 +70,7 @@ import { BonkHistory } from './BonkHistory';
 import { HydrationLogEditSheet } from './HydrationLogEditSheet';
 import { BodyweightLogEditSheet } from './BodyweightLogEditSheet';
 import { BodyMeasurementLogEditSheet } from './BodyMeasurementLogEditSheet';
+import { VisibleItemsSheet } from './VisibleItemsSheet';
 import { PageShell } from './PageShell';
 import { PullupTracker } from './PullupTracker';
 import { LIFTS, MUSCLE_GROUPS, PATTERNS, sortTemplatesProgramOrder } from '@/lib/seed';
@@ -100,52 +110,6 @@ import type {
   CaffeineLog,
 } from '@/lib/types';
 
-type Tab =
-  | 'sessions'
-  | 'trends'
-  | 'weeks'
-  | 'prs'
-  | 'muscle'
-  | 'bodyweight'
-  | 'measurements'
-  | 'diet'
-  | 'supplements'
-  | 'caffeine'
-  | 'bonk'
-  | 'hydration'
-  | 'injuries'
-  | 'hrv'
-  | 'goals'
-  | 'balance'
-  | 'types';
-
-const TABS: Array<{ id: Tab; label: string }> = [
-  { id: 'sessions', label: 'Sessions' },
-  { id: 'trends', label: 'Trends' },
-  { id: 'types', label: 'Types' },
-  { id: 'weeks', label: 'Weeks' },
-  { id: 'prs', label: 'PRs' },
-  { id: 'goals', label: 'Goals' },
-  { id: 'muscle', label: 'Muscle' },
-  { id: 'bodyweight', label: 'BW' },
-  { id: 'measurements', label: 'Measure' },
-  { id: 'diet', label: 'Diet' },
-  { id: 'supplements', label: 'Supplements' },
-  { id: 'caffeine', label: 'Caffeine' },
-  { id: 'bonk', label: 'Bonk' },
-  { id: 'hydration', label: 'Hydration' },
-  { id: 'injuries', label: 'Injuries' },
-  { id: 'hrv', label: 'HRV' },
-  { id: 'balance', label: 'Strength Balance' },
-];
-
-const TAB_IDS = new Set<string>(TABS.map((t) => t.id));
-
-function tabFromSearch(raw: string | null): Tab {
-  if (raw && TAB_IDS.has(raw)) return raw as Tab;
-  return 'sessions';
-}
-
 function PagedFooter({
   shown,
   total,
@@ -180,14 +144,17 @@ export function HistoryView() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const tab = tabFromSearch(searchParams.get('tab'));
+  const hiddenTabs = useHiddenHistoryTabs();
+  const visibleTabs = visibleHistoryTabs(hiddenTabs ?? []);
+  const tab = historyTabFrom(searchParams.get('tab'), visibleTabs);
+  const [choosingTabs, setChoosingTabs] = useState(false);
   const scrollActiveTab = useCallback((node: HTMLButtonElement | null) => {
     node?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, []);
   const templates = useTemplates();
   const [showNewGoal, setShowNewGoal] = useState(false);
 
-  function selectTab(next: Tab) {
+  function selectTab(next: HistoryTab) {
     const params = new URLSearchParams(searchParams.toString());
     params.set('tab', next);
     const qs = params.toString();
@@ -217,6 +184,7 @@ export function HistoryView() {
   useGoalAchievementDetector(userGoals, allSets, bodyweights);
 
   if (
+    hiddenTabs === undefined ||
     !lifts ||
     !templates ||
     !sessions ||
@@ -242,7 +210,16 @@ export function HistoryView() {
 
   return (
     <PageShell className="p-4 space-y-4 min-w-0">
-      <h1 className="text-2xl font-semibold">History</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">History</h1>
+        <button
+          type="button"
+          onClick={() => setChoosingTabs(true)}
+          className="h-11 shrink-0 rounded-xl px-3 text-sm font-medium text-amber-400 hover:bg-zinc-900 hover:text-amber-300"
+        >
+          Categories
+        </button>
+      </div>
 
       <div
         role="tablist"
@@ -250,7 +227,7 @@ export function HistoryView() {
         aria-orientation="horizontal"
         className="flex items-center gap-1 max-w-full min-w-0 overflow-x-auto rounded-xl bg-zinc-900 border border-zinc-800 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {TABS.map((t) => (
+        {visibleTabs.map((t) => (
           <button
             key={t.id}
             type="button"
@@ -332,6 +309,19 @@ export function HistoryView() {
         <StrengthBalanceView
           sets={goalSets}
           sessions={allSessions ?? []}
+        />
+      )}
+      {/* Last, so the page's row spacing doesn't lift it off the bottom. */}
+      {choosingTabs && (
+        <VisibleItemsSheet
+          title="Show on History"
+          note="Nothing you logged is deleted. At least one category stays on. Applies on all your devices."
+          groups={[{ items: HISTORY_TABS }]}
+          hidden={HISTORY_TABS.filter((t) => !visibleTabs.includes(t)).map((t) => t.id)}
+          keepOne
+          onToggle={(id) => void toggleHistoryTabHidden(id)}
+          onShowAll={() => void showAllHistoryTabs()}
+          onClose={() => setChoosingTabs(false)}
         />
       )}
     </PageShell>
