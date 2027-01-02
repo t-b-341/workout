@@ -45,6 +45,8 @@ Append new rows; don't edit old ones.
 | 2026-12-29 | Sleep and wake times are one synced setting per wake-up day | Same as Kids day and Work day, so no migration (task 027) |
 | 2026-12-29 | Martial arts classes have their own table and weekly total, and never count as cardio or a workout | Tristian asked for them not to count towards cardio; a separate table keeps every cardio total right without exceptions (task 028) |
 | 2026-12-29 | A typed daily step total replaces on-feet shifts, and doesn't count as cardio; older shifts stay in the data | Tristian asked for steps instead. A web app can't read the phone's step count (task 029) |
+| 2027-01-01 | Daily Check-In items are hidden from an Edit sheet on that page, as one synced setting per item; Today never reads it | Tristian asked for hiding on Daily Check-In only; 20 switches belong next to what they change, not in Settings (task 032) |
+| 2027-01-01 | Caffeine moves from Daily Check-In to Today, after Sleep last night | Tristian asked for it there (task 032) |
 
 ## Automation readiness
 

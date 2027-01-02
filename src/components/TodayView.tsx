@@ -35,6 +35,7 @@ import {
   useWorkdayForDate,
   type WorkdayShift,
 } from '@/lib/workday';
+import { CaffeineRow } from './CaffeineCard';
 import { CardioBanner } from './CardioBanner';
 import { CollapsibleCard } from './CollapsibleCard';
 import { PageHeader } from './SettingsGearLink';
@@ -820,6 +821,7 @@ function TodayTrackers({
         </div>
       </CollapsibleCard>
       <SleepTimesRow date={date} />
+      <CaffeineRow date={date} />
       <CollapsibleCard
         sectionId="workday"
         title="Work day"
